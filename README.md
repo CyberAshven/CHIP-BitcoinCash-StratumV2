@@ -14,6 +14,7 @@
 <summary><strong>Table of Contents</strong></summary>
 
 - [Summary](#summary)
+- [Why This Needs a CHIP](#why-this-needs-a-chip)
 - [Deployment](#deployment)
 - [Motivation](#motivation)
 - [Benefits](#benefits)
@@ -52,9 +53,21 @@ This proposal specifies how Stratum V2 mining software works on Bitcoin Cash. It
 
 The proposal sets Bitcoin Cash rules for two core extensions, Extensions Negotiation (`0x0001`) and Worker-Specific Hashrate Tracking (`0x0002`), and defines three new ones: Large Templates and Large Coinbases (`0x4C54`), Requested Payout Outputs (`0x5052`) and CashTokens Merge-Mining Disclosure (`0x4D4D`). Template Providers that serve transaction data and Full-Template Job Declaration use `0x4C54` by default, and a Compatibility Mode lets deployments that stay within core Stratum V2 limits run without it. The proposal also specifies Coinbase-Only Job Declaration on Bitcoin Cash, the covenant payout tree, rules for Stratum V1 Translator Proxies, and the node setups that feed Stratum V2 mining.
 
+## Why This Needs a CHIP
+
+This proposal changes no consensus rule and has no activation date, but it still needs agreement across the ecosystem. Stratum V2 connects software from different teams: full nodes, pools, Job Declaration Clients, proxies and firmware. A connection works only when both ends use the same extension ids, message types, field sizes and defaults. A rule that one implementation defines alone works only with that implementation.
+
+Three facts make a shared Bitcoin Cash standard necessary:
+
+1. Core Stratum V2 does not cover Bitcoin Cash. Its limits stop below Bitcoin Cash consensus ([Motivation](#motivation)), and a proposal for the direct-payout extension that Bitcoin Cash pools need was closed upstream without merge ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249)). The Bitcoin Cash rules need their own reference.
+2. Separate fixes collide. Without one assignment, two pools can give the same extension id or message type different meanings, and a miner, proxy or firmware build that works with one pool fails with the other. Firmware teams can not support one variant for each pool.
+3. The result is a property of the network. Under ABLA, blocks grow with demand. If core Job Declaration stops at 65,535 transactions per declared block, only pool-built templates can grow past that size, and miners who build their own templates lose that choice when blocks grow. Job Declaration that follows `size_limit` keeps block building spread across miners at every block size.
+
+The CHIP process gives these rules review by the affected groups ([Stakeholders](stakeholders.md)), one versioned reference, and test vectors that independent implementations check against.
+
 ## Deployment
 
-This proposal does not require coordinated deployment. It changes no consensus rule, and full nodes on the Bitcoin Cash peer-to-peer network do not see Stratum V2 messages.
+This proposal needs no coordinated activation, such as a network upgrade date. It changes no consensus rule, and full nodes on the Bitcoin Cash peer-to-peer network do not see Stratum V2 messages.
 
 Each implementation can adopt the parts that match its role ([Roles and Node Setups](#roles-and-node-setups)) at any time. Two peers use an extension only after both agree to it through `0x0001`.
 
