@@ -112,19 +112,19 @@ Implementing Bitcoin Cash Stratum V2 inside a single pool repository or node for
 ### 6.1 Architecture and Connection Roles
 
 ```text
-+-----------------------+    Template Dist. (Proto 2) +------------------------+
++-----------------------+ Template Dist. (Protocol 2) +------------------------+
 |  BCH Full Node / TP   |<--------------------------->|   Pool / JD Client     |
 | (Knuth native SV2 or  |  Base BCH + 0x0001 + 0x4C54 |  (P2Poolv2, Pool JDC,  |
 |   RPC-to-SV2 bridge)  |  (0x03/0x04/0x08/0x09)      |   Knuth JDC, Pickaxe)  |
 +-----------------------+                             +-----------+------------+
                                                                   |
-                         Job Declaration (Proto 1: Full / CB-Only)|
+                      Job Declaration (Protocol 1: Full / CB-Only)|
                          Base BCH + 0x0001 + 0x4C54               |
                          (0x01/0x02/0x05/0x0A,                    |
                           + 0x5052 if non-custodial,              |
                           + CTMD in excess_data if merge-mining)  |
                                                                   v
-+-----------------------+   Mining (Proto 0: Std / Ext)    +-----+----------------+
++-----------------------+  Mining (Protocol 0: Std / Ext)  +-----+----------------+
 |     ASIC Firmware     |<-------------------------------->|     Mining Pool      |
 | (Bitaxe, NerdQAxe,    |  Std: core NewMiningJob (32B MR) |  (Centralized BCH,   |
 |  Mujina, Farm Proxy)  |  Ext: + 0x0002, 0x4C54 (0x07),   |   Multi-Coin, or     |
