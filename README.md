@@ -284,6 +284,8 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 3. A client should wait `clamp(2 * setup_rtt, 250 ms, 10 s)` for that reply.
 4. A server that receives `RequestExtensions` before `SetupConnection.Success` completes must close the connection.
 5. A peer that receives a frame of extension `0x4C54` (wire `0x4C54` or `0xCC54`), `0x5052` or `0x4D4D` (wire `0x4D4D` or `0xCD4D`) on a connection where that extension was not granted in `RequestExtensions.Success` must close the connection.
+6. An implementation must enable `0x4C54`, `0x5052` and `0x4D4D` only on Bitcoin Cash endpoints. A multi-coin server must not grant them on a connection that serves another chain, and a multi-coin client must not request them there.
+7. If the core Stratum V2 project allocates ids for these extensions, the ids of this proposal stay valid as aliases during a transition. A client may request both ids of one extension in one `RequestExtensions`. The server grants at most one id of each pair, the allocated id when it supports it, and that connection uses only the granted id. Messages, payload layouts and rules are the same under either id.
 
 #### Strict Bitcoin Cash Mode
 

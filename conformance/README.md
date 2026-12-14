@@ -37,6 +37,8 @@ Any implementation claiming compliance with CHIP-2026-12 must pass every row app
 | `NEG-03` | Strict Bitcoin Cash Mode: client omits `0x4C54` on Template Distribution or Full-Template Job Declaration, or sends `CoinbaseOutputConstraints` / `AllocateMiningJobToken` without `0x4C54` | Server sends `RequestExtensions.Error` with `required_extensions = [0x4C54]` and refuses templates or tokens |
 | `NEG-04` | Compatibility Mode: server configured to allow non-`0x4C54` clients below 65,535 transactions / 16 MiB / 65,535 B coinbase | Server replies `RequestExtensions.Error` with empty `required_extensions` and emits explicit connect-time warning |
 | `NEG-05` | Client or server sends any `0x4C54`, `0x5052`, or `0x4D4D` frame without prior grant in `RequestExtensions.Success` | Peer closes the connection |
+| `NEG-06` | Multi-coin server receives `RequestExtensions` for `0x4C54`, `0x5052` or `0x4D4D` on an endpoint that serves another chain | Server does not grant them and lists them in `unsupported_extensions` |
+| `NEG-07` | After core allocation: client requests both the allocated id and the id of this proposal for one extension | Server grants at most one id of the pair, the allocated id when supported; frames under the other id close the connection |
 
 ### 2. Job Declaration Large Templates (`0x4C54` `0x01`, `0x02`)
 
