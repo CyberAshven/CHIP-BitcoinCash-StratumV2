@@ -11,7 +11,7 @@
 | Latest Revision Date | 2026-12-14 |
 | Version | 0.1.2 |
 | License | CC0-1.0 |
-| Repository | https://github.com/CyberAshven/chip-bch-sv2 |
+| Repository | https://github.com/CyberAshven/CHIP-BitcoinCash-StratumV2 |
 
 ## Contents
 
@@ -693,7 +693,7 @@ Machine-verifiable wire vectors, boundary tests, and ASCII compliance checks liv
 ## 14. Discussions
 
 - Bitcoin Cash Research thread: *TBD (to be linked upon initial publication on bitcoincashresearch.org)*
-- Repository issues and pull requests: https://github.com/CyberAshven/chip-bch-sv2
+- Repository issues and pull requests: https://github.com/CyberAshven/CHIP-BitcoinCash-StratumV2
 
 ## 15. Statements
 
