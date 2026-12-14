@@ -97,3 +97,20 @@ Any implementation claiming compliance with CHIP-2026-12 MUST pass every row app
 | `CO-03` | Coinbase-Only `SetCustomMiningJob` installs private template with `merkle_path` depth `32` and `0x4C54` `0x06` (`0xCC54`) outputs `> 65,535` B without `DeclareMiningJob` | Job installed cleanly (`SetCustomMiningJob.Success`) |
 | `CO-04` | Coinbase-Only `SetCustomMiningJob` carries a non-empty `CTMM` root in coinbase output 0 | Job rejected (`SetCustomMiningJob.Error`; merge-mining forbidden without `DeclareMiningJob.excess_data` `CTMD` v2) |
 | `CO-05` | Client sends `PushSolution` on a Coinbase-Only Job Declaration connection | Server ignores `PushSolution` silently without closing connection or broadcasting an incomplete block |
+
+### 7. SV1-to-SV2 Translator Proxies (CHIP Section 7.1.5)
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `TR-01` | Upstream `NewExtendedMiningJob` with `merkle_path` depth `32` | `mining.notify` carries all `32` `merkle_branch` entries; a Stratum V1 share on that job gives the same merkle root the pool computes from `SubmitSharesExtended` |
+| `TR-02` | Upstream coinbase suffix of `65,535` B (zero `0x07` chunks) and of `65,536` B (one `0x07` chunk plus the core suffix) | `coinb2` decodes byte for byte to the reassembled suffix in both cases |
+| `TR-03` | Upstream coinbase at active `max_coinbase_size` (`1,000,000` B today) with `32` merkle branches | The whole `mining.notify` line (just over `2,000,000` B) is sent without truncation |
+| `TR-04` | Two Stratum V1 workers share one aggregated Extended Channel with `0x0002` granted | Each `SubmitSharesExtended` carries the name of the worker that found the share |
+| `TR-05` | `future_job` followed by `SetNewPrevHash`, then a second job on the same tip | First `mining.notify` waits for `SetNewPrevHash` and sets `clean_jobs = true`; the same-tip job sets `clean_jobs = false`, and shares on the first job are still accepted |
+
+### 8. Node API Template Sources (CHIP Section 6.1)
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `SRC-01` | Pool or Job Declaration Client reads a template larger than 16 MiB (a `32,000,000` B block at `size_limit = 32,000,000`) over JSON-RPC, gRPC, or Cap'n Proto | Reply accepted with no private size cap; the job has no witness commitment, Canonical Transaction Ordering, and the full `merkle_path` depth the block needs |
+| `SRC-02` | Node API reports `size_limit = 64,000,000` | Declared-transaction and coinbase bounds follow `64,000,000` (Section 6.3), not a hardcoded `32,000,000` |
