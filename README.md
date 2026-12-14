@@ -55,15 +55,13 @@ The proposal sets Bitcoin Cash rules for two core extensions, Extensions Negotia
 
 ## Why This Needs a CHIP
 
-This proposal changes no consensus rule and has no activation date, but it still needs agreement across the ecosystem. Stratum V2 connects software from different teams: full nodes, pools, Job Declaration Clients, proxies and firmware. A connection works only when both ends use the same extension ids, message types, field sizes and defaults. A rule that one implementation defines alone works only with that implementation.
+Bitcoin Cash consensus sets the largest block and coinbase a miner may produce. The mining software sets the largest a miner can produce. Bitcoin Cash shares that software with Bitcoin: the same SHA256 hardware, firmware and pool software mine both chains. Core Stratum V2 builds sizes chosen for Bitcoin into its message formats, and many implementations add smaller private caps of their own ([Motivation](#motivation)). As the shared mining software moves to Stratum V2, those sizes become the practical Bitcoin Cash limits, unless Bitcoin Cash writes down its own.
 
-Three facts make a shared Bitcoin Cash standard necessary:
+One implementation can not change a message format alone. Both ends of a connection have to make the same change, or the connection fails. Firmware in the field is updated slowly, and some is never updated, so the rules have to exist before demand needs them. A fix made during a demand surge would need every node, pool, proxy and firmware to upgrade at once. Core Stratum V2 is maintained for Bitcoin, and a direct-payout extension proposed there was closed without merge ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249)), so the Bitcoin Cash rules need a reference of their own.
 
-1. Core Stratum V2 does not cover Bitcoin Cash. Its limits stop below Bitcoin Cash consensus ([Motivation](#motivation)), and a proposal for the direct-payout extension that Bitcoin Cash pools need was closed upstream without merge ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249)). The Bitcoin Cash rules need their own reference.
-2. Separate fixes collide. Without one assignment, two pools can give the same extension id or message type different meanings, and a miner, proxy or firmware build that works with one pool fails with the other. Firmware teams can not support one variant for each pool.
-3. The result is a property of the network. Under ABLA, blocks grow with demand. If core Job Declaration stops at 65,535 transactions per declared block, only pool-built templates can grow past that size, and miners who build their own templates lose that choice when blocks grow. Job Declaration that follows `size_limit` keeps block building spread across miners at every block size.
+The limits matter for two kinds of mining: miners who choose their own transactions through Job Declaration, and pools that pay miners directly in the coinbase. Without shared rules, both stay capped at Bitcoin sizes on Bitcoin Cash. A pool that builds its own templates and pays one output can use Standard Channels at any block size with no new code, and this proposal asks nothing of it.
 
-The CHIP process gives these rules review by the affected groups ([Stakeholders](stakeholders.md)), one versioned reference, and test vectors that independent implementations check against.
+This proposal changes no consensus rule and has no activation date. What it needs from the ecosystem is agreement on one written set of rules: extension ids, message types, field sizes and defaults that every implementation uses the same way. The CHIP process gives that agreement review by the affected groups ([Stakeholders](stakeholders.md)), one versioned reference, and test vectors that independent implementations check against. [CHIP-BCMR](https://github.com/bitjson/chip-bcmr) follows the same path for an application standard with no consensus change.
 
 ## Deployment
 
