@@ -78,7 +78,7 @@ Untested code paths are the seventh. If large-template code runs only above 65,5
 
 Consensus limits on the wire are the eighth. `NewTemplate` does not carry `size_limit`, `max_tx_size`, `max_coinbase_size` or `min_tx_size`, so a pool without JSON-RPC can not follow ABLA. Some implementations also set private caps below `U24`, such as 1 MiB or 8 MiB payloads, 25,000-transaction caps or 15-hash `merkle_path` caps, and disconnect compliant peers on large blocks.
 
-Several groups of software meet on these connections: full nodes and Template Providers, pools, miners and their proxies, and mining firmware. If one pool or node defines its own framing or sidecar, every miner, pool and node that talks to it needs code for it, and the groups drift apart. One shared specification lets each group implement its part once and work with the others. [Stakeholder Responses and Statements](stakeholders.md) lists the groups and what each one implements.
+Several groups of software meet on these connections: full nodes and Template Providers, pools, miners and their proxies, and mining firmware. If one pool or node defines its own framing or sidecar, every miner, pool and node that talks to it needs code for it, and the groups drift apart. One shared specification lets each group implement its part once and work with the others. [Stakeholders](stakeholders.md) lists the groups and what each one implements.
 
 ## Benefits
 
@@ -831,7 +831,7 @@ Status as of 2026-12-14. The CHIP maintainer maintains BitcoinCash-p2poolv2 and 
 
 ## Stakeholders
 
-[Stakeholder Responses and Statements &rarr;](stakeholders.md#stakeholder-responses-and-statements)
+[Stakeholders &rarr;](stakeholders.md#stakeholders)
 
 ## Feedback & Reviews
 
