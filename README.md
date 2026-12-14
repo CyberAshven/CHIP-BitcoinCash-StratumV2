@@ -9,7 +9,7 @@
 | Status | Draft |
 | Initial Publication Date | 2026-12-14 |
 | Latest Revision Date | 2026-12-14 |
-| Version | 0.1.1 |
+| Version | 0.1.2 |
 | License | CC0-1.0 |
 | Repository | https://github.com/CyberAshven/chip-bch-sv2 |
 
@@ -132,6 +132,8 @@ Implementing Bitcoin Cash Stratum V2 inside a single pool repository or node for
 +-----------------------+----------------------------------+----------------------+
 ```
 
+**Integrated Stratum V2 Full Nodes (Node-as-Miner Architecture):** The diagram above depicts logical protocol roles rather than mandatory separate processes. A Bitcoin Cash full node MAY embed Stratum V2 natively and combine the Full Node / Template Provider, built-in Job Declaration Client, and local Mining Server (serving Standard and Extended ASIC channels directly) inside a single **Integrated Stratum V2 Full Node** binary. In this architecture, the full node itself acts as the sovereign miner and local mining proxy: it builds templates from its own mempool and connects solved blocks in-memory with zero local Template Distribution wire hop, connects upstream to pools via Coinbase-Only or Full-Template Job Declaration and Mining (falling back automatically to solo mining on its own template whenever an upstream pool is unreachable or refuses work), and MAY simultaneously expose an external Template Distribution listener for third-party pools or proxies. Every external wire connection of an Integrated Stratum V2 Full Node obeys the exact role rules in Section 6.2 (`0x0001`, `0x4C54`, `0x5052`, and `0x4D4D` as applicable to that connection's sub-protocol).
+
 ### 6.2 Role and Capability Matrix
 
 | Role | Base Bitcoin Cash Rules | `0x0001` Negotiation | `0x4C54` ("LT") | `0x0002` Worker Tracking | `0x5052` Payout Outputs | `0x4D4D` Merge Disclosure |
@@ -143,6 +145,8 @@ Implementing Bitcoin Cash Stratum V2 inside a single pool repository or node for
 | Mining Pool Server (Standard + Extended) | MUST | MUST answer | MUST (`0x06`, `0x07`) on Extended/Custom channels if >64 KiB coinbase | SHOULD grant on Extended | N/A | MUST grant and emit if merge-mining tokens |
 | Extended-Channel Proxy / Job Declaration Client (Mining) | MUST | SHOULD | MUST (`0x06`, `0x07`) if handling >64 KiB coinbase | SHOULD | N/A | SHOULD if mining tokens |
 | Standard-Channel ASIC Firmware | MUST (no Bitcoin assumptions) | OPTIONAL | NOT REQUIRED (`NewMiningJob` carries 32B merkle root only) | N/A (single device) | N/A | OPTIONAL (`0xCD4D`) |
+
+*Note on Integrated Stratum V2 Full Nodes:* A single full node binary that combines multiple roles satisfies the matching row above for each external connection it opens or accepts (upstream Job Declaration and Mining toward a pool, downstream Mining toward local ASICs, and optional external Template Distribution), while its internal node-to-miner template generation requires no Template Distribution wire hop.
 
 ### 6.3 Dynamic Consensus Bounds Rule
 
@@ -181,7 +185,7 @@ All integers in Stratum V2 frame headers and extension payloads are **little-end
 4. **SigChecks Reservation:** In `CoinbaseOutputConstraints`, `coinbase_output_max_additional_sigops` MUST be treated as reserving Bitcoin Cash SigChecks budget for the pool's added coinbase outputs (typically `0` for standard P2PKH and P2SH payout outputs; reserved accurately if custom outputs contain signature opcodes).
 5. **`ntime` Rolling Bounds:** Pools and Job Declaration Clients MUST clamp `ntime` rolling so shares accepted from miners satisfy Bitcoin Cash's Median Time Past (`MTP + 1 <= ntime`) and future-time consensus limit (`ntime <= node_time + 7200`), or tighter share-chain bounds where applicable.
 6. **Transport Security:** Encrypted Noise (`NX` / authority-key authenticated) MUST be supported on public-facing Stratum V2 endpoints (Mining, Job Declaration, and non-localhost Template Distribution) for interoperability with SRI-based clients and pools. Plaintext local Template Distribution (e.g., localhost loopback behind a firewall) MAY be offered as an explicit non-default or localhost-only option.
-7. **Faster Block Intervals (1-Minute Blocks and Rapid Tip Turnover):** With faster target block intervals such as 1-minute blocks (CHIP-2025-03), new chain tips and job refreshes arrive ten times more frequently than under 10-minute intervals. Template Providers SHOULD push new templates via event-driven node tip hooks or ZeroMQ (`hashblock`) notifications rather than multi-second RPC polling, and SHOULD emit `NewTemplate` with `future_template = true` paired immediately with `SetNewPrevHash` so pools and miners can switch onto a new chain tip at once without stalling behind multi-megabyte transaction pushes or competing tip races. Template Providers SHOULD retain recent tip-competing templates briefly across tip changes so in-flight `SubmitSolution` shares arriving just after a reorg or tip advance can still be evaluated, while pools, Job Declaration Clients, and ASIC firmware MUST handle rapid `SetNewPrevHash` and `PayoutOutputsStale` updates gracefully without treating ordinary block-tip races as pool failures or dropping connections.
+7. **Faster Block Intervals (1-Minute Blocks and Rapid Tip Turnover):** With faster target block intervals such as 1-minute blocks (CHIP-2025-03), new chain tips and job refreshes arrive ten times more frequently than under 10-minute intervals. Template Providers SHOULD push new templates via event-driven node tip hooks or ZeroMQ (`hashblock`) notifications rather than multi-second RPC polling, and SHOULD emit `NewTemplate` with `future_template = true` paired immediately with `SetNewPrevHash` so pools and miners can switch onto a new chain tip at once without stalling behind multi-megabyte transaction pushes or competing tip races. On a new chain tip (especially under 1-minute blocks or large Adaptive Blocksize Limit Algorithm mempools where assembling and Canonical Transaction Ordering-sorting a full block takes measurable time), Template Providers and Integrated Stratum V2 Full Nodes SHOULD immediately emit a coinbase-only (empty) template for the new tip so hashing hardware switches onto the new chain tip with minimal stale work, followed immediately by the full fee-bearing template on that same tip (and subsequent higher-fee refresh templates as mempool fees rise). Template Providers SHOULD retain recent tip-competing templates briefly across tip changes so in-flight `SubmitSolution` shares arriving just after a reorg or tip advance can still be evaluated, while pools, Job Declaration Clients, and ASIC firmware MUST handle rapid `SetNewPrevHash` and `PayoutOutputsStale` updates gracefully without treating ordinary block-tip races as pool failures or dropping connections.
 
 #### 7.1.2 Extensions Negotiation (`0x0001`), Fail-Fast Handshake, and Worker Tracking (`0x0002`)
 
@@ -669,7 +673,7 @@ Machine-verifiable wire vectors, boundary tests, and ASCII compliance checks liv
 | Project | Role | Status as of 2026-12-14 |
 |---|---|---|
 | [`BitcoinCash-p2poolv2`](https://github.com/CyberAshven/BitcoinCash-p2poolv2) ([`docs/bch-job-declaration.md`](https://github.com/CyberAshven/BitcoinCash-p2poolv2/blob/main/docs/bch-job-declaration.md)) | P2Poolv2 Pool / Job Declaration Server (Coinbase-Only default + Full-Template) / Template Distribution Client | Implements Coinbase-Only by default, `0x0001`, `0x0002`, `0x4C54` (`0x01`..`0x04`), `0x5052` (`0x00`..`0x06`), `0x4D4D`, and the standard covenant payout tree (`F = 500`); `0x4C54` `0x05`..`0x0A` and `0x5052` `0x07` specified here as next alignment step |
-| [`Knuth`](https://github.com/k-nuth/kth) ([`docs/sv2.md`](https://github.com/k-nuth/kth/blob/master/docs/sv2.md)) | Native Full Node Template Distribution / Job Declaration Client | Implements core merkle-path-only Template Distribution Protocol (supporting arbitrary Adaptive Blocksize Limit Algorithm blocks for Coinbase-Only clients today, with Noise and Job Declaration Client work in progress); `0x4C54` alignment targeted by this CHIP |
+| [`Knuth`](https://github.com/k-nuth/kth) ([`docs/sv2.md`](https://github.com/k-nuth/kth/blob/master/docs/sv2.md)) | Integrated Stratum V2 Full Node (Template Distribution Provider, Local Mining Server, Built-in Job Declaration Client) | Merged merkle-path-only Template Distribution baseline (`#804`, supporting arbitrary Adaptive Blocksize Limit Algorithm blocks for Coinbase-Only clients); open PR stack adds Noise (`#807`), local Mining Server (`#817`), built-in Job Declaration Client in both Coinbase-Only default and Full-Template with solo fallback (`#832`, `#833`, `#993`, `#1005`), `0x5052` `0x00`..`0x03` (`#834`), `0x4C54` `0x01`..`0x04` (`#835`, `#879`), `0x0002` (`#881`), empty-template-first tip switching (`#1184`), and `0x4D4D` (`#1186`); `0x4C54` `0x05`..`0x0A`, `0x5052` `0x07`, and lifting the 1 MiB receive/page cap to full `U24` targeted for CHIP alignment |
 | `Pickaxe` (`pickaxe-miner`) | Miner / Job Declaration Client / Merge-Mining | Originator of `CTMM` / `CTMD` v2 and `0x4D4D` disclosure format (`PR #70`); `0x4C54` alignment targeted by this CHIP |
 | `ESP-Miner` (Bitaxe) / `Mujina` | ASIC Mining Firmware | Standard-Channel Stratum V2 (`NewMiningJob` 32B `merkle_root`) works with zero `0x4C54` changes |
 
@@ -698,7 +702,7 @@ Stakeholder review and implementation readiness statements will be recorded here
 | Stakeholder / Project | Role | Statement / Status |
 |---|---|---|
 | `BitcoinCash-p2poolv2` | Non-custodial Pool / Job Declaration Server / Template Distribution Client | Authoring baseline (`0x4C54` `0x01`..`0x04`, `0x5052` `0x00`..`0x06`, `0x4D4D`, payout tree); coinbase chunking and template limits (`0x05`..`0x0A`, `0x5052` `0x07`) pending alignment |
-| `Knuth` (`k-nuth/kth`) | Native Full Node Template Distribution / Job Declaration Client | Pending formal review statement |
+| `Knuth` (`k-nuth/kth`) | Integrated Stratum V2 Full Node | Pending formal review statement |
 | `Pickaxe` (`pickaxe-miner`) | Miner / Merge-Mining | Pending formal review statement |
 | `Bitcoin Cash Node` / `Flowee` / `bchd` | Full Nodes | Pending formal review statement (native or bridged Template Distribution boundary) |
 | `ESP-Miner` / `Mujina` | ASIC Firmware | Pending formal review statement |
@@ -709,6 +713,7 @@ This specification builds directly on the upstream Stratum V2 specification (`st
 
 ## 17. Changelog
 
+- **0.1.2 (2026-12-14):** Defined vendor-neutral Integrated Stratum V2 Full Nodes (node-as-miner architecture collapsing Template Provider, built-in Job Declaration Client with solo fallback, and local Mining Server into one binary) in Sections 6.1 and 6.2, added empty-template-first tip-switching and same-tip fee-refresh guidance in Section 7.1.1, and updated Knuth's implementation status in Sections 12 and 15.
 - **0.1.1 (2026-12-14):** Promoted Coinbase-Only Job Declaration (`DECLARE_TX_DATA` clear) to the recommended default Job Declaration mode on Bitcoin Cash (Section 7.1.4), specifying the `unsupported-feature-flags` (`DECLARE_TX_DATA`) refusal and fallback handshake, validation and declarator broadcast boundaries, `PushSolution` ignore semantics, merkle-path-only Template Distribution pairing (such as Knuth's default mode), block-withholding security analysis (Section 8), evaluation of alternatives (Section 9.9), Coinbase-Only conformance tests (`CO-01`..`CO-05`), and compatibility reference links to `BitcoinCash-p2poolv2` and `Knuth`.
 - **0.1.0 (2026-12-14):** Initial Draft CHIP combining Core Bitcoin Cash Stratum V2 (`0x0001`, Strict Bitcoin Cash Mode, `0x4C54` `0x01`..`0x0A` covering large blocks, `TemplateLimits`, repeatable `B0_16M` coinbase chunks across all six `B0_64K` surfaces, full `U24` frames, `merkle_path >= 32`, and 1-minute block guidance), Non-Custodial and P2Pool Job Declaration Payouts (`0x5052` `0x00`..`0x07` + Standard Covenant Payout Tree with rational per-kilobyte fee variants), CashTokens Merge-Mining Disclosure (`0x4D4D` + `CTMD` v2), dynamic consensus bounds (including Adaptive Blocksize Limit Algorithm, `max_coinbase_size`, and fractional-satoshi / sub-satoshi fee-rate scaling envelopes), and machine-verifiable conformance test vectors.
 

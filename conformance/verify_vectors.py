@@ -1114,7 +1114,7 @@ def main() -> int:
     if args.generate:
         payload = {
             "spec": "CHIP-2026-12",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "vectors": vectors,
         }
         vectors_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
