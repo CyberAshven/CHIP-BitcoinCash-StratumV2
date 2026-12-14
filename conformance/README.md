@@ -87,3 +87,13 @@ Any implementation claiming compliance with CHIP-2026-12 MUST pass every row app
 | `BCH-03` | Full `U24` (`16,777,215` B) payload acceptance on `0x4C54` connection and `merkle_path` depth `>= 32` | Full `U24` frames and 32-branch `merkle_path` accepted without private cap disconnects |
 | `P2-01` | `VerifyPayoutOutputs` against second node with `0x5052` (`EXACT_OUTPUTS`) | Byte-for-byte identical outputs and `coinbase_prefix`; anchor >100 deep returns `unknown-anchor`; >4/s returns `verify-rate-limited` |
 | `P3-01` | `0x4D4D` (`0xCD4D`) `JobLeaves` and `WinProof` + `DeclareMiningJob.excess_data` `CTMD` | Decoded leaves fold to `output0` root; tampered leaf or aux branch rejected |
+
+### 6. Coinbase-Only Job Declaration Mode (Recommended Default)
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `CO-01` | Pool with Coinbase-Only disabled receives `SetupConnection` with `DECLARE_TX_DATA` clear | Server replies `SetupConnection.Error` with `error_code = "unsupported-feature-flags"` and `flags = 0x00000001` (`DECLARE_TX_DATA`), allowing client retry in Full-Template mode |
+| `CO-02` | Coinbase-Only connection (`DECLARE_TX_DATA` clear) sends `0x4C54` `0x01`, `0x02`, or `0x05` (even when `0x4C54` was granted for `0x0A`/`0x5052 0x07`) | Server terminates connection immediately |
+| `CO-03` | Coinbase-Only `SetCustomMiningJob` installs private template with `merkle_path` depth `32` and `0x4C54` `0x06` (`0xCC54`) outputs `> 65,535` B without `DeclareMiningJob` | Job installed cleanly (`SetCustomMiningJob.Success`) |
+| `CO-04` | Coinbase-Only `SetCustomMiningJob` carries a non-empty `CTMM` root in coinbase output 0 | Job rejected (`SetCustomMiningJob.Error`; merge-mining forbidden without `DeclareMiningJob.excess_data` `CTMD` v2) |
+| `CO-05` | Client sends `PushSolution` on a Coinbase-Only Job Declaration connection | Server ignores `PushSolution` silently without closing connection or broadcasting an incomplete block |
