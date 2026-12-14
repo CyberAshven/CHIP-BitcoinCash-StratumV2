@@ -1,0 +1,89 @@
+# Bitcoin Cash Stratum V2 Conformance Suite and Boundary Matrix
+
+This directory provides normative conformance test cases, exact binary wire vectors (`test-vectors.json`), and a standalone Python 3 verification script (`verify_vectors.py`) for CHIP-2026-12 (Stratum V2 Specification for Bitcoin Cash).
+
+## Quick Verification
+
+```sh
+python3 conformance/verify_vectors.py
+```
+
+To regenerate `test-vectors.json` deterministically from `verify_vectors.py`:
+
+```sh
+python3 conformance/verify_vectors.py --generate
+```
+
+Every run verifies:
+
+1. Wire-level encode/decode round-trips against `test-vectors.json` across `0x0001`, `0x4C54` (`0x01`..`0x0A`), `0x5052` (`0x00`..`0x07`), and `0x4D4D` (`0x00`, `0x01`), including `CTMD` v2 leaf-to-`output0` root folding and structural `AuxProof` v2 verification.
+2. Channel-bit header encoding (`0x4C54` vs `0xCC54`, `0xCD4D`).
+3. `0x04 RequestTransactionData.Kept` bitmap lengths, least-significant-bit-first indexing, zeroed trailing bits, and invalid bitmap rejection.
+4. Exact +/-1 boundary assertions for transaction identifier paging, Adaptive Blocksize Limit Algorithm transaction counts, `U24` frame caps, `TemplateLimits` bounds, empty-chunk / chunk-count DoS caps, and multi-chunk coinbases exceeding 16 MiB.
+5. Pure ASCII punctuation compliance across all Markdown documents in the repository.
+
+---
+
+## Mandatory Implementation Test Matrix
+
+Any implementation claiming compliance with CHIP-2026-12 MUST pass every row applicable to its role in an automated integration suite before claiming readiness.
+
+### 1. Extensions Negotiation (`0x0001`) and Fail-Fast Handshake
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `NEG-01` | Client sends `RequestExtensions` (`0x0001`, `0x00`) immediately after `SetupConnection.Success` | Server replies immediately with `RequestExtensions.Success` or `.Error`; MUST NOT discard silently |
+| `NEG-02` | Client sends `RequestExtensions` prior to `SetupConnection.Success` | Server terminates connection |
+| `NEG-03` | Strict Bitcoin Cash Mode: client omits `0x4C54` on Template Distribution or Full-Template Job Declaration, or sends `CoinbaseOutputConstraints` / `AllocateMiningJobToken` without `0x4C54` | Server sends `RequestExtensions.Error` with `required_extensions = [0x4C54]` and refuses templates or tokens |
+| `NEG-04` | Compatibility Mode: server configured to allow non-`0x4C54` clients below 65,535 transactions / 16 MiB / 65,535 B coinbase | Server replies `RequestExtensions.Error` with empty `required_extensions` and emits explicit connect-time warning |
+| `NEG-05` | Client or server sends any `0x4C54`, `0x5052`, or `0x4D4D` frame without prior grant in `RequestExtensions.Success` | Peer closes connection immediately |
+
+### 2. Job Declaration Large Templates (`0x4C54` `0x01`, `0x02`)
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `JD-01` | Declare exactly `65,535` non-coinbase transactions | Zero `0x01` pages emitted; core `DeclareMiningJob.wtxid_list` carries `65,535` transaction identifiers |
+| `JD-02` | Declare `65,536` non-coinbase transactions (`+1` boundary) | One `0x01` page (`65,535` transaction identifiers) precedes `DeclareMiningJob` (`1` transaction identifier) with same `request_id` |
+| `JD-03` | Declare `70,000` non-coinbase transactions (`> 65,535`) | `0x01` page(s) + core message reassemble to `70,000` transaction identifiers in Canonical Transaction Ordering sequence; missing-transaction positions `65,535`..`69,999` requested via `0x02` (`U32`) |
+| `JD-04` | Exercise `0x02` (`U32` positions) when requested count `< 65,536` on Bitcoin Cash server | Server emits `0x02` cleanly; client answers with `ProvideMissingTransactions.Success` |
+| `JD-05` | Declare exactly `floor(size_limit / 65)` transactions (`492,307` at `size_limit = 32,000,000`; `984,615` at `size_limit = 64,000,000`) | Declaration accepted within Adaptive Blocksize Limit Algorithm bound |
+| `JD-06` | Declare `floor(size_limit / 65) + 1` transactions (`+1` boundary) | Server rejects declaration and closes connection immediately |
+| `JD-07` | Requested transactions exceed one `U24` frame (`16,777,215` B payload, `+1` boundary) | Client sends longest non-empty prefix that fits one frame in core `ProvideMissingTransactions.Success`; server verifies transaction identifiers and sends next `0x02` batch for remainder |
+| `JD-08` | Single transaction at `max_tx_size` (e.g. `1,000,000` B today, or `4,000,000` / `8,000,000` B when upgraded) vs `max_tx_size + 1` | Exact `max_tx_size` accepted; `max_tx_size + 1` rejected |
+| `JD-09` | `0x01` page sent after `DeclareMiningJob` for same `request_id`, empty `0x01`/`0x02` batch, `0x01` pages exceeding per-request cap (`max(16, ceil(floor(size_limit / min_tx_size) / 65535) + 1)`), or 9th concurrent pending `request_id` | Server closes connection immediately |
+
+### 3. Template Distribution Push and Delta (`0x4C54` `0x03`, `0x04`)
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `TD-01` | Template > 32 MB Adaptive Blocksize Limit Algorithm floor (e.g. `33 MB` across `> 65,535` transactions), plus empty `0x03` page rejection test | Provider pushes multiple non-empty `0x03` pages followed by core `RequestTransactionData.Success` (`<= 16,777,215` B each); client closes connection on any empty `0x03` page |
+| `TD-02` | `0x04 Kept` bitmap boundary lengths for `base_count` in `{0, 1, 8, 9, 16, 17}` | Exact `ceil(base_count / 8)` bytes accepted; least-significant-bit-first bit order selects exact transactions |
+| `TD-03` | `0x04 Kept` invalid length or non-zero unused high bits in last byte | Client closes connection immediately |
+| `TD-04` | Delta template reorders kept + added transactions into Canonical Transaction Ordering sequence | Reconstructed coinbase merkle path matches `NewTemplate.merkle_path`; deliberately altered list mismatches and closes connection |
+| `TD-05` | New `NewTemplate` emitted before prior template's `RequestTransactionData.Success` arrives (backpressure / tip change abort) | Client drops partial transaction list and clears `base_template_id`; next push MUST be a Full Push (`0x04` delta before Full Push closes connection) |
+| `TD-06` | `0x09` `TemplateLimits` emitted after `NewTemplate` and before `0x03`/`0x04`; zero limit, `max_tx_size > block_size_limit`, `max_coinbase_size > block_size_limit`, `min_tx_size > max_tx_size` or `min_tx_size > max_coinbase_size`, mismatched `template_id`, or `0x09` sent after `0x03`/`0x04` | Valid 36-byte `0x09` updates client's active bounds; any out-of-range field, mismatched `template_id`, or late `0x09` after push starts closes connection immediately |
+
+### 4. Large Coinbase Chunking (`0x4C54` `0x05`/`0x06`/`0x07`/`0x08`/`0x0A`, `0x5052` `0x07`)
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `CB-01` | Coinbase outputs/suffix/tx `<= 65,535` B (`65,535` B exact) | Zero chunk frames (`0x05`, `0x06`, `0x07`, `0x08`, `0x0A`, `0x5052 0x07`) emitted; core fields carry full bytes |
+| `CB-02` | Coinbase outputs/suffix `= 65,536` B (`+1` boundary) | One prefix chunk frame emitted + core message completes payload; concatenated buffer matches original byte for byte |
+| `CB-03` | Coinbase at active `max_coinbase_size` (e.g. `1,000,000` B) vs `max_coinbase_size + 1` | Exact `max_coinbase_size` accepted; `max_coinbase_size + 1` rejected |
+| `CB-04` | Synthetic upgrade test: `max_coinbase_size = 32,000,000` B with `17,000,000` B (`> 16 MiB`) coinbase | Splits cleanly into two `B0_16M` prefix chunks + core tail, proving zero 16 MiB coinbase ceiling |
+| `CB-05` | `0x4C54` `0x06` (`0xCC54`) / `0x07` (`0xCC54`) frame channel-bit check | Wire header has bit `0x8000` set (`0xCC54`); missing channel bit closes connection or misroutes check fails |
+| `CB-06` | `0x5052` request when outputs `> 65,535` B without `0x4C54` negotiated | Server returns `RequestPayoutOutputs.Error` with `payout-outputs-too-large` (no `0x5052 0x07` sent) |
+| `CB-07` | `0x5052` request when outputs `> 65,535` B with `0x4C54` negotiated | Server emits `0x5052 0x07` chunk(s) then `0x5052 0x01` (`RequestPayoutOutputs.Success`) matching byte for byte |
+| `CB-08` | `0x08` `SubmitSolution.CoinbaseTx` (`65,535` B -> 0 chunks; `65,536` B -> 1 chunk; `max_coinbase_size` accepted; `max_coinbase_size + 1` closes connection; >16 MiB multi-chunk reassembly) | Provider reassembles `0x08` chunks + `SubmitSolution.coinbase_tx` byte for byte and rejects oversized or >4 pending `template_id` buffers |
+| `CB-09` | `0x0A` `AllocateMiningJobToken.CoinbaseOutputs` (`65,535` B -> 0 chunks; `65,536` B -> 1 chunk; allowed on Full-Template and Coinbase-Only Job Declaration with `0x4C54`) | Client reassembles `0x0A` chunks + `AllocateMiningJobToken.Success.coinbase_outputs`; closes on overflow or >8 open `request_id` buffers |
+| `CB-10` | Zero-length chunk on `0x05`, `0x06`, `0x07`, `0x08`, `0x0A`, or `0x5052` `0x07`; per-request chunk count at exact `max(16, ceil(max_coinbase_size / 65536) + 1)` vs `+1` | Exact chunk-count cap accepted; any zero-length chunk or `cap + 1` chunk flood closes connection immediately |
+
+### 5. Base Bitcoin Cash Rules, `0x5052`, and `0x4D4D`
+
+| Test ID | Scenario | Expected Behaviour |
+|---|---|---|
+| `BCH-01` | Declared coinbase includes BIP141 witness commitment (`6a 24 aa 21 a9 ed ...`) | Rejected by Bitcoin Cash server / validator |
+| `BCH-02` | `ntime` rolled below `Median Time Past + 1` or above future limit | Share rejected |
+| `BCH-03` | Full `U24` (`16,777,215` B) payload acceptance on `0x4C54` connection and `merkle_path` depth `>= 32` | Full `U24` frames and 32-branch `merkle_path` accepted without private cap disconnects |
+| `P2-01` | `VerifyPayoutOutputs` against second node with `0x5052` (`EXACT_OUTPUTS`) | Byte-for-byte identical outputs and `coinbase_prefix`; anchor >100 deep returns `unknown-anchor`; >4/s returns `verify-rate-limited` |
+| `P3-01` | `0x4D4D` (`0xCD4D`) `JobLeaves` and `WinProof` + `DeclareMiningJob.excess_data` `CTMD` | Decoded leaves fold to `output0` root; tampered leaf or aux branch rejected |
