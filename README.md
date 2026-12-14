@@ -171,7 +171,7 @@ This section is normative. The words must, must not, should, should not and may 
                                                                   v
 +-----------------------+  Mining (Protocol 0: Std / Ext)  +-----+----------------+
 |     ASIC Firmware     |<-------------------------------->|     Mining Pool      |
-| (Bitaxe, NerdQAxe),   |  Std: core NewMiningJob (32B MR) |  (Centralized BCH,   |
+| (NerdQAxe, Mujina),   |  Std: core NewMiningJob (32B MR) |  (Centralized BCH,   |
 | Farm Proxy, or SV1    |  Ext: + 0x0002, 0x4C54 (0x07),   |   Multi-Coin, or     |
 | Translator Proxy      |       0x4D4D (0xCD4D), 0x4C54 06 |   P2Poolv2 Node)     |
 +-----------------------+----------------------------------+----------------------+
@@ -191,7 +191,7 @@ A Bitcoin Cash node feeds Stratum V2 mining in one of three setups. This specifi
 
 1. An Integrated Stratum V2 Full Node connects upstream to pools through Coinbase-Only or Full-Template Job Declaration and Mining, and may also offer a Template Distribution listener for other pools or proxies.
 2. Each external connection that an Integrated Stratum V2 Full Node opens or accepts must follow the row of the [Role Matrix](#role-matrix) for that connection: upstream Job Declaration and Mining toward a pool, downstream Mining toward local devices, and any Template Distribution listener. Its internal hand-off of templates needs no Template Distribution connection.
-3. A bridge is the Template Provider for the software behind it and must follow the Template Provider row of the [Role Matrix](#role-matrix). Bitcoin Core uses this split: Stratum V2 software reads the Cap'n Proto IPC interface of the node through [`bitcoin_core_sv2`](https://github.com/stratum-mining/sv2-apps/tree/main/bitcoin-core-sv2).
+3. A bridge is the Template Provider for the software behind it and must follow the Template Provider row of the [Role Matrix](#role-matrix).
 4. One node can fill more than one setup. [Implementations](#implementations) lists examples.
 
 #### Role Matrix
@@ -539,7 +539,7 @@ Coinbase-Only Job Declaration is Job Declaration with the `DECLARE_TX_DATA` flag
 
 ### Stratum V1 Translator Proxies
 
-A Translator Proxy, such as the SRI Translator ([`stratum-mining/sv2-apps`, `miner-apps/translator`](https://github.com/stratum-mining/sv2-apps/tree/main/miner-apps/translator)), accepts Stratum V1 connections from mining devices and opens Extended Channels upstream, one per device or one aggregated channel for many devices. Upstream is a pool, or the Mining Server of a Job Declaration Client. Coinbase-Only and Full-Template Job Declaration are invisible to the Stratum V1 devices. Stratum V1 itself is outside this specification; these rules cover the Stratum V2 side and the translation boundary.
+A Translator Proxy accepts Stratum V1 connections from mining devices and opens Extended Channels upstream, one per device or one aggregated channel for many devices. Upstream is a pool, or the Mining Server of a Job Declaration Client. Coinbase-Only and Full-Template Job Declaration are invisible to the Stratum V1 devices. Stratum V1 itself is outside this specification; these rules cover the Stratum V2 side and the translation boundary.
 
 1. A Translator Proxy must accept `NewExtendedMiningJob.merkle_path` of depth 32 or more ([Frame Size and Merkle Path Depth](#frame-size-and-merkle-path-depth)), and must forward every entry in the `merkle_branch` list of `mining.notify`, with no Bitcoin-sized 15- or 16-branch cap.
 2. A Translator Proxy must negotiate `0x4C54` on its upstream Mining connection whenever the upstream coinbase can be more than 65,535 bytes (such as on a direct-payout pool). It must rebuild the suffix from the `0x07` chunks and the core suffix, and send the whole suffix as `coinb2`.
@@ -827,8 +827,6 @@ Status as of 2026-12-14. The CHIP maintainer maintains BitcoinCash-p2poolv2 and 
   - Node API: JSON-RPC `getblocktemplate` on `master`; mining over gRPC and Cap'n Proto under review in [#1181](https://github.com/k-nuth/kth/pull/1181) and [#1183](https://github.com/k-nuth/kth/pull/1183).
   - Not implemented yet: `0x4C54` `0x05` to `0x0A`, `0x5052` `0x07`, and raising the 1 MiB receive and page cap to the full `U24` payload.
 - [Pickaxe](https://github.com/CyberAshven/pickaxe-miner): miner, Job Declaration Client and merge-mining. It originated the `CTMM` and `CTMD` v2 and `0x4D4D` disclosure format, merged in [PR #70](https://github.com/CyberAshven/pickaxe-miner/pull/70). It reads node work over the Node API (JSON-RPC, bchd gRPC, Knuth gRPC or Cap'n Proto); `0x4C54` is not implemented yet.
-- [SRI Translator](https://github.com/stratum-mining/sv2-apps/tree/main/miner-apps/translator) (`stratum-mining/sv2-apps`): Translator Proxy. The Bitcoin reference translator already sends per-worker names over `0x0002` when the upstream grants it; `0x4C54` `0x07` reassembly and 32-deep `merkle_path` forwarding are not yet tested on Bitcoin Cash.
-- [ESP-Miner](https://github.com/bitaxeorg/ESP-Miner) (Bitaxe): ASIC mining firmware with Stratum V1 and Stratum V2 Standard and Extended Channels. Standard Channels need no `0x4C54` support; Extended Channels accept `merkle_path` depth 32 and the core `B0_64K` coinbase suffix.
 - [Mujina](https://github.com/256foundation/mujina): ASIC mining firmware (Stratum V1) that reaches Stratum V2 pools through a Translator Proxy. The open pull request [`256foundation/mujina#155`](https://github.com/256foundation/mujina/pull/155), under review, raises its pool message cap to 2 MiB so that `mining.notify` can carry a 1,000,000-byte coinbase.
 
 ## Stakeholders
