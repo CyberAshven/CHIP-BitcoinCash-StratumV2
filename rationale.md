@@ -87,6 +87,25 @@ A server that serves one chain does not compare a chain id. A client from anothe
 
 The binding rules protect the other direction. A Bitcoin Cash client pointed at a foreign endpoint must not mine there, and must not be granted a Bitcoin Cash id on that connection. That is a Bitcoin Cash user losing money, which is why the rules exist. A Bitcoin client reaching a Bitcoin Cash server is the harmless case, and a node does not defend against it.
 
+### Which components need a chain id
+
+A chain id is needed only where one component holds more than one chain at once.
+
+| Component | Chains it holds | Can it mix them |
+|---|---|---|
+| A node with Stratum V2 built in | one | no |
+| A proxy in front of one node | one | no |
+| A multi-coin pool | several | yes, per endpoint |
+| A multi-coin proxy | several | yes |
+
+A node that serves one chain is never in that position, so it does not compare a chain id and has nothing to defend. The risk lives entirely in the multi-chain layer: a pool front end, or a proxy that fronts several chains.
+
+This is why [Handshake Rules](README.md#handshake-rules) rule 5 forbids translating frames, and why rule 4 puts the chain on the endpoint. Both rules exist for the multi-chain layer. Remove that layer and the class of error disappears with it: no frame translation, no second tip, no second `prev_hash`, and no way to hand Bitcoin Cash work to an endpoint on another chain.
+
+A translator for Stratum V1 hardware has the same shape as a node. It bridges ASICs to one chain, so it inherits the same answer: no chain id and no mixing, with Strict Bitcoin Cash Mode deciding what it accepts ([Use of Translator Proxies for Stratum V1 Hardware](#use-of-translator-proxies-for-stratum-v1-hardware)). It becomes a multi-chain proxy only if someone builds it that way, and then rules 4 and 5 apply.
+
+Integrated Stratum V2 is therefore the reference deployment, and the simplest correct one: one process, one chain, one set of listeners, and no middlebox that must be correct about a rule the node satisfies by construction.
+
 ### Relationship to upstream and the reference implementation
 
 Upstream is the Stratum V2 specification and its reference implementation, the SRI libraries (`stratum-mining/stratum`). The specification owns the frame header, Noise, the core messages and the Bitcoin-only extensions. This proposal keeps all of them unchanged: it adds no core message and no TLV field to a core message, and it uses ids only in the range the specification sets aside for non-production experiments.
