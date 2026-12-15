@@ -279,7 +279,7 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 
 #### Extension Namespace
 
-`extension_type` is a 16-bit field, and core Stratum V2 assigns its values for Bitcoin. [Section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps `0x4000` to `0x7FFF` for experimental extensions and out of production equipment unless the core project allocates an id. No id exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04), and the maintainers have since said that other chains should keep a namespace of their own (maintainer communication, 2026-12-15).
+`extension_type` is a 16-bit field, and core Stratum V2 assigns its values for Bitcoin. [Section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps `0x4000` to `0x7FFF` for experimental extensions and out of production equipment unless the core project allocates an id. No id exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04), and a maintainer said on the Stratum V2 Discord that the specification is "Bitcoin only" and that other chains should keep a namespace of their own (2026-12-15).
 
 This proposal defines that namespace for Bitcoin Cash. The meaning of an `extension_type` value is the pair `(chain_id, extension_type)`, not the 16-bit value alone:
 
