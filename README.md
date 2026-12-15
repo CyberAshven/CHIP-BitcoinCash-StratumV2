@@ -292,6 +292,8 @@ This proposal defines that namespace for Bitcoin Cash. The meaning of an `extens
 
 Worked examples for other chains are in [Use of a Bitcoin Cash Extension Namespace](rationale.md#use-of-a-bitcoin-cash-extension-namespace). The recorded chain ids and extension ids are in [registry.md](registry.md).
 
+An implementation should hardcode the chain id of Bitcoin Cash as a constant and accept a short alias in configuration, such as `bch` or `bch-mainnet`, which it resolves to the full hash before use. For logs it may print a prefix, such as `bch:0000000000651ef9`. A prefix is not an identity: where the full chain id is required, the implementation must compare all 32 bytes.
+
 #### Handshake Rules
 
 1. Every Bitcoin Cash Stratum V2 server (Template Distribution, Job Declaration and Mining) must implement `0x0001`.

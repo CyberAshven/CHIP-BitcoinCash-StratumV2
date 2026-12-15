@@ -29,9 +29,16 @@ A Bitcoin Cash extension is identified by the pair, never by the number alone. T
 | BSV | hash of block `556,766` | `0x4C54` | Whatever BSV assigns |
 | eCash | `000000000000000004284c9d8b2c8ff731efeaec6be50729bdc9bd07f910757d` | `0x4C54` | Whatever eCash assigns |
 
-A short form for logs and configuration: `bch:4c54`, `bch:5052`, `bch:4d4d`.
+A short form for logs and configuration: `bch:4c54`, `bch:5052`, `bch:4d4d`. Each one stands for the pair of the Bitcoin Cash chain id and the number.
 
 The chain id does not travel in every frame. A frame carries only `extension_type`, and the endpoint supplies the chain. Message `0x01` of `0x4C54` starts with the bytes `54 4c 01` on every chain. On a Bitcoin Cash endpoint those bytes are `DeclareMiningJob.Transactions`; on another endpoint they are whatever that chain assigned, or an unknown extension that the peer discards.
+
+## Aliases and short forms
+
+- The canonical value is the full 32-byte hash, written as 64 hex characters. It is the only value the registry records, and the only value two implementations compare.
+- An implementation may accept a local alias in configuration, such as `bch` or `bch-mainnet`. Aliases are convenience only: the implementation resolves the alias to the full hash and compares all 32 bytes.
+- A prefix is enough for a log line, such as `bch:0000000000651ef9`. A prefix must never be used where the full value is required, and it must never be sent to a peer as an identity.
+- Test networks and other forks use their own chain id, taken from their own first block. They do not inherit the mainnet value or its alias.
 
 ## Bitcoin Cash extension ids
 
