@@ -38,7 +38,7 @@ On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and c
 
 ## Use of a Bitcoin Cash Extension Namespace
 
-[Core Stratum V2 section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) requires each `extension_type` value either to sit in `0x4000` to `0x7FFF` and stay out of production equipment, or to be allocated by email to `extensions@stratumprotocol.org`. No allocation exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04), and a maintainer said on the Stratum V2 Discord that the specification is "Bitcoin only" and that other chains should keep a namespace of their own (2026-12-15).
+[Core Stratum V2 section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) requires each `extension_type` value either to sit in `0x4000` to `0x7FFF` and stay out of production equipment, or to be allocated by email to `extensions@stratumprotocol.org`. No allocation exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04), and bit-aloo said on the Stratum V2 Discord that other coins should "use a different extension namespace" and that for the specification it is "simply Bitcoin only" (#dev, 2026-12-15).
 
 The proposal therefore keys the meaning of an `extension_type` value on a pair, `(chain_id, extension_type)`, and defines the Bitcoin Cash namespace inside the range ([Extension Namespace](README.md#extension-namespace)). `chain_id` must change at every fork. The genesis block hash does not work, because Bitcoin, Bitcoin Cash, BSV and eCash share it. The hash of the first block that only the chain has does work, because a fork produces a block that no other chain has.
 
@@ -58,7 +58,7 @@ A worked deployment: a pool serves Bitcoin on port `3333`, Bitcoin Cash on `3334
 
 ### Why the chain id is a block hash
 
-An integer would need an authority: a registry that decides who owns which value, a queue, and a rule for disputes. No such authority exists for Stratum V2. Its specification is Bitcoin-only, its maintainers have told other chains to keep a namespace of their own, and the address it gives for extension ids, `extensions@stratumprotocol.org`, resolves only to GitHub Pages and accepts no mail. A block hash needs none of that. Any chain computes its own value from a block it already has, and no one can be refused one.
+An integer would need an authority: a registry that decides who owns which value, a queue, and a rule for disputes. No such authority exists for Stratum V2. Its specification is Bitcoin-only, its maintainers have told other chains to keep a namespace of their own, and the address it gives for extension ids, `extensions@stratumprotocol.org`, resolves only to GitHub Pages and accepts no mail (confirmed by bit-aloo in the same thread). A block hash needs none of that. Any chain computes its own value from a block it already has, and no one can be refused one.
 
 | Identifier | Size | Assigned by | Problem |
 |---|---|---|---|
