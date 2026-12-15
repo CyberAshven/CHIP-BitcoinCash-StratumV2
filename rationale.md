@@ -32,7 +32,7 @@ This proposal keeps the 6-byte frame header, the Noise transport, the Mining Pro
 
 The identifiers `0x4C54`, `0x5052` and `0x4D4D` lie in the range `0x4000` to `0x7FFF`, which core Stratum V2 keeps for experimental extensions. [Use of a Bitcoin Cash Extension Namespace](#use-of-a-bitcoin-cash-extension-namespace) covers the namespace, the position of the upstream project and the reference implementation, and worked examples for other chains.
 
-A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints or, while it moves over, serves them backward-compatibly. It adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
+A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints and keeps core behaviour on its Bitcoin endpoints. Multi-coin operation is not what backward-compatible serving is for: a server that already answers `0x0001` grants the ids per endpoint. That allowance exists for a Bitcoin Cash deployment whose clients have not caught up. The pool adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
 
 On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and coinbase fields of at most 65,535 bytes, the traffic is byte-for-byte core Stratum V2. This is what lets backward-compatible serving take core clients below those limits.
 
