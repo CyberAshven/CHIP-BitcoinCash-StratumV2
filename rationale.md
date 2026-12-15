@@ -170,13 +170,14 @@ Full-Template stays for the cases in which the pool needs to see transactions ([
 
 ## Use of a Separate Payout Extension (0x5052)
 
-The proposed upstream payout extension `0x0003` ([sv2-spec PR #203](https://github.com/stratum-mining/sv2-spec/pull/203), open) is built for custodial pools. A non-custodial pool that pays every payee in the coinbase differs on every row below.
+The proposed upstream payout extension `0x0003` ([sv2-spec PR #203](https://github.com/stratum-mining/sv2-spec/pull/203), open) pays the miners of the pool accounting window in the coinbase and routes the remainder, including every miner it does not represent, to an operator-controlled `pool_payout`. It is non-custodial for the represented miners and custodial for the rest. A pool that pays every payee in the coinbase differs on every row below.
 
 | Property | Upstream `0x0003` (sv2-spec PR #203) | Bitcoin Cash non-custodial pool (`0x5052`, P2Poolv2 today) |
 |---|---|---|
 | Custody model | Remainder goes to the operator-controlled `pool_payout` | No operator custody; every payee paid in the coinbase |
 | Output order | `pool_payout`, payouts, fixed outputs, client outputs | Output 0 = `CTMM` commitment, PPLNS outputs, padding, share commitment last |
 | Weight arithmetic | 64-bit weights (at most about 1.84 x 10^19) | 128-bit window work |
+| Computation and round trip | Client computes from pushed weights, with no round trip on job declaration | Pool computes per job token, one request each |
 | Share commitment | None | Per-miner, per-share `OP_RETURN` binding `coinbase_prefix` and the share header |
 | Update cadence | Periodic weight tables | Every share (about 10 seconds on BitcoinCash-p2poolv2), changing the anchor and the split |
 | Overflow | Fixed payee scripts and scalar weights only | The tree root script embeds the `base_unit` sum `V` and the output hash `H`, which static weights can not express |
@@ -184,6 +185,8 @@ The proposed upstream payout extension `0x0003` ([sv2-spec PR #203](https://gith
 Adopting `0x0003` in P2Poolv2 would need four incompatible share-chain rule changes: a custodial `pool_payout` output, reordered outputs, 64-bit weights, and no `coinbase_prefix` commitment. It still could not express the root of the covenant payout tree. `0x5052` instead returns the outputs that the pool computes for each job token, byte for byte, and lets a second node recompute them.
 
 The rows above describe BitcoinCash-p2poolv2, the first implementation. A pool run by one operator differs on the share commitment, the weight width and the update cadence, and agrees on custody, output order and the tree. That difference is in the implementation, not in the extension.
+
+The trade is structural. `0x0003` exists to keep job declaration free of a request-response step, and it pays for that with a formula that both sides must implement identically, including dust, integer rounding and the residual. `0x5052` sends the finished bytes and needs no formula, at the cost of one request per token and the staleness rules that follow from it. A successor extension could push an output set with a distribution identifier, which would remove the round trip without giving up the exact bytes.
 
 ### Who the extension is for
 
