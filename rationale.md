@@ -211,7 +211,7 @@ The last row is the limit, and it is worth stating. The extension standardizes t
 
 A coinbase holds a limited number of outputs ([Motivation](README.md#motivation)), and a token share caps its coinbase at `T = 3,072` bytes so that a single-input claim can hash it in VM script. Pools with more payees need another way to pay them.
 
-The covenant payout tree adds one 44-byte P2SH32 output to the coinbase and pays up to 250,000 tree payees in two levels of 500-output transactions. Its transactions need no signatures, and their txids are known when the block is found. Any node can broadcast them after maturity, and no operator holds the funds.
+The covenant payout tree adds one 44-byte P2SH32 output to the coinbase and pays up to 250,000 tree payees in two levels of 500-output transactions. Its transactions need no signatures, and their txids are known when the block is found. Any node can broadcast them after maturity, and no operator holds the funds. A non-custodial pool whose payee set does not fit in the coinbase budget must use the tree: it must not drop a payee or leave one in custody.
 
 Paying the smallest payees in the coinbase first keeps them out of the tree, where fees and dust limits would cost them the largest share of their payout. The largest payees, for whom a tree fee is a small fraction, go into the tree.
 

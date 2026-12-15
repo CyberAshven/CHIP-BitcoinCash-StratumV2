@@ -89,6 +89,7 @@ Any implementation claiming compliance with CHIP-2026-12 must pass every row app
 | `BCH-02` | `ntime` rolled below `Median Time Past + 1` or above future limit | Share rejected |
 | `BCH-03` | Full `U24` (`16,777,215` B) payload acceptance on `0x4C54` connection and `merkle_path` depth `>= 32` | Full `U24` frames and 32-branch `merkle_path` accepted without private cap disconnects |
 | `P2-01` | `VerifyPayoutOutputs` against second node with `0x5052` (`EXACT_OUTPUTS`) | Byte-for-byte identical outputs and `coinbase_prefix`; anchor >100 deep returns `unknown-anchor`; >4/s returns `verify-rate-limited` |
+| `P2-02` | Payee set at the coinbase budget `P` vs one byte over `P`, on a share without tokens and on a token share with `C = 3,072` bytes, and a payee set at `P + 44` | Every payee in the coinbase with no tree output when the set fits in `P`; overflow moves the largest payees to the tree with a 44-byte P2SH32 root, no payee dropped, split or left in custody; when every payee fits in `P + 44` the tree output is omitted |
 | `P3-01` | `0x4D4D` (`0xCD4D`) `JobLeaves` and `WinProof` + `DeclareMiningJob.excess_data` `CTMD` | Decoded leaves fold to `output0` root; tampered leaf or aux branch rejected |
 
 ### 6. Coinbase-Only Job Declaration Mode (Default)
