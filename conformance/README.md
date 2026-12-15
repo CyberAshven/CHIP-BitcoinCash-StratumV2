@@ -6,6 +6,7 @@ This directory provides normative conformance test cases, binary wire vectors (`
 
 ```sh
 python3 conformance/verify_vectors.py
+python3 covenant/verify_vectors.py
 ```
 
 To regenerate `test-vectors.json` deterministically from `verify_vectors.py`:
@@ -21,6 +22,8 @@ Every run verifies:
 3. `0x04 RequestTransactionData.Kept` bitmap lengths, least-significant-bit-first indexing, zeroed trailing bits, and invalid bitmap rejection.
 4. +/-1 boundary assertions for txid paging, ABLA transaction counts, `U24` frame caps, `TemplateLimits` bounds, empty-chunk / chunk-count DoS caps, and multi-chunk coinbases exceeding 16 MiB.
 5. Pure ASCII punctuation compliance across all Markdown documents in the repository.
+
+The covenant verifier rebuilds every vector in [`covenant/vectors.json`](../covenant/vectors.json) from the normative [node redeem script template](../covenant/tree_node.cashasm), including script bytes, P2SH32 hash, locking and unlocking scripts, output commitment chains, transaction hex and txid, root fee and rounding formulas, and the rejected spends.
 
 ---
 
@@ -90,6 +93,7 @@ Any implementation claiming compliance with CHIP-2026-12 must pass every row app
 | `BCH-03` | Full `U24` (`16,777,215` B) payload acceptance on `0x4C54` connection and `merkle_path` depth `>= 32` | Full `U24` frames and 32-branch `merkle_path` accepted without private cap disconnects |
 | `P2-01` | `VerifyPayoutOutputs` against second node with `0x5052` (`EXACT_OUTPUTS`) | Byte-for-byte identical outputs and `coinbase_prefix`; anchor >100 deep returns `unknown-anchor`; >4/s returns `verify-rate-limited` |
 | `P2-02` | Payee set at the coinbase budget `P` vs one byte over `P`, on a share without tokens and on a token share with `C = 3,072` bytes, and a payee set at `P + 44` | Every payee in the coinbase with no tree output when the set fits in `P`; overflow moves the largest payees to the tree with a 44-byte P2SH32 root, no payee dropped, split or left in custody; when every payee fits in `P + 44` the tree output is omitted |
+| `P2-03` | Node covenant template against [`covenant/tree_node.cashasm`](../covenant/tree_node.cashasm) and [`covenant/vectors.json`](../covenant/vectors.json) (`python3 covenant/verify_vectors.py`) | Every vector reproduces the exact redeem script, P2SH32 script hash, locking output, unlocking script and transaction bytes; the root accepts all three fee-rate variants and rejects altered outputs, moved satoshis, extra outputs, tokens, wrong version, lock time, sequence, filler or value |
 | `P3-01` | `0x4D4D` (`0xCD4D`) `JobLeaves` and `WinProof` + `DeclareMiningJob.excess_data` `CTMD` | Decoded leaves fold to `output0` root; tampered leaf or aux branch rejected |
 
 ### 6. Coinbase-Only Job Declaration Mode (Default)

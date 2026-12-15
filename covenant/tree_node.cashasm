@@ -1,0 +1,52 @@
+// CHIP-2026-12 covenant payout tree node template, layout version 1.
+//
+// Readable opcode listing of the normative redeem script template. The
+// encoding rules below and the vectors in vectors.json define the exact
+// script bytes. Each token on a listing line is one opcode or one minimal
+// push.
+//
+// Parameters:
+//   <Z>    filler length, equal to 8 * k bytes, encoded with PUSH_NUM
+//   <V>    node value in satoshis, pushed as 8 little-endian bytes
+//   <k>    output count, 1 to 500, encoded with PUSH_NUM
+//   <H1>   allowed output hash, 32 bytes
+//   <H2>   allowed output hash, root only (second fee-rate variant)
+//   <H3>   allowed output hash, root only (third fee-rate variant)
+//
+// Encoding:
+//   PUSH_NUM(n): n = 0 is OP_0; 1 to 16 is OP_1 to OP_16; otherwise
+//     PUSH_DATA of the minimal little-endian script number of n, with a
+//     trailing 0x00 byte when the top bit of the last byte is set.
+//   PUSH_DATA(x): empty is OP_0; at most 75 bytes uses one length byte;
+//     at most 255 bytes uses OP_PUSHDATA1 and one length byte; at most
+//     65,535 bytes uses OP_PUSHDATA2 and a 2-byte little-endian length.
+//
+// The closing hash check is exactly one of the two forms below:
+//   - a non-root node uses the single-hash form with <H1>;
+//   - the root uses the three-hash form with <H1>, <H2>, <H3> in
+//     ascending fee-rate order.
+//
+// Unlocking bytecode (push-only, minimal):
+//   PUSH_DATA(<Z zero bytes>) PUSH_DATA(<redeem script>)
+//
+// Redeem script:
+OP_0 PUSH_NUM(<Z>) OP_NUM2BIN OP_EQUALVERIFY
+OP_TXVERSION OP_2 OP_NUMEQUALVERIFY
+OP_TXLOCKTIME OP_0 OP_NUMEQUALVERIFY
+OP_TXINPUTCOUNT OP_1 OP_NUMEQUALVERIFY
+OP_0 OP_INPUTSEQUENCENUMBER PUSH_DATA(ffffffff00) OP_NUMEQUALVERIFY
+OP_0 OP_UTXOVALUE OP_8 OP_NUM2BIN PUSH_DATA(<V as 8-byte little-endian>) OP_EQUALVERIFY
+OP_TXOUTPUTCOUNT PUSH_NUM(<k>) OP_NUMEQUALVERIFY
+OP_0 OP_0 OP_BEGIN
+OP_DUP OP_OUTPUTTOKENCATEGORY OP_0 OP_EQUALVERIFY
+OP_DUP OP_OUTPUTVALUE OP_8 OP_NUM2BIN
+OP_OVER OP_OUTPUTBYTECODE OP_SIZE OP_SWAP OP_CAT
+OP_CAT
+OP_ROT OP_SWAP OP_CAT OP_SHA256
+OP_SWAP OP_1ADD
+OP_DUP PUSH_NUM(<k>) OP_NUMEQUAL
+OP_UNTIL OP_DROP
+// Single-hash form (non-root node):
+PUSH_DATA(<H1>) OP_EQUAL
+// Three-hash form (root):
+OP_DUP PUSH_DATA(<H1>) OP_EQUAL OP_OVER PUSH_DATA(<H2>) OP_EQUAL OP_BOOLOR OP_SWAP PUSH_DATA(<H3>) OP_EQUAL OP_BOOLOR

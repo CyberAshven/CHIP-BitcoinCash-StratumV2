@@ -213,6 +213,8 @@ A coinbase holds a limited number of outputs ([Motivation](README.md#motivation)
 
 The covenant payout tree adds one 44-byte P2SH32 output to the coinbase and pays up to 250,000 tree payees in two levels of 500-output transactions. Its transactions need no signatures, and their txids are known when the block is found. Any node can broadcast them after maturity, and no operator holds the funds. A non-custodial pool whose payee set does not fit in the coinbase budget must use the tree: it must not drop a payee or leave one in custody.
 
+The template in [`covenant/tree_node.cashasm`](covenant/tree_node.cashasm) fixes the redeem script byte for byte across pools. A pool fills the parameters, matches [`covenant/vectors.json`](covenant/vectors.json) and passes the conformance row; it does not write a covenant script of its own, so two implementations cannot diverge into an unspendable root or a bypass. CashScript, Rust and other sources are prototypes or references, not the norm.
+
 Paying the smallest payees in the coinbase first keeps them out of the tree, where fees and dust limits would cost them the largest share of their payout. The largest payees, for whom a tree fee is a small fraction, go into the tree.
 
 ## Choice of Rational Fee Variants
