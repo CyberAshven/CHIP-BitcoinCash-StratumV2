@@ -299,7 +299,7 @@ Chain ids are not compiled per network name. An implementation may ship a defaul
 #### Handshake Rules
 
 1. Every Bitcoin Cash Stratum V2 server (Template Distribution, Job Declaration and Mining) must implement `0x0001`.
-2. A server must reply immediately to a `RequestExtensions` sent after `SetupConnection.Success`: with `RequestExtensions.Success` listing the granted subset, or with `RequestExtensions.Error` if it grants none of the requested extensions or a required extension is missing. A server must not discard `0x0001` frames silently.
+2. A server must reply immediately to a `RequestExtensions` sent after `SetupConnection.Success`: with `RequestExtensions.Success` listing the granted subset, or with `RequestExtensions.Error` if it grants none of the requested extensions or a required extension is missing. A server must not discard `0x0001` frames silently. An `Error` means that no requested id was granted. Whether the connection continues afterwards is decided by the mode of the server, not by the message.
 3. A client should wait `clamp(2 * setup_rtt, 250 ms, 10 s)` for that reply.
 4. A server that receives `RequestExtensions` before `SetupConnection.Success` completes must close the connection.
 5. A peer that receives a frame of extension `0x4C54` (wire `0x4C54` or `0xCC54`), `0x5052` or `0x4D4D` (wire `0x4D4D` or `0xCD4D`) on a connection where that extension was not granted in `RequestExtensions.Success` must close the connection.
@@ -310,15 +310,15 @@ Chain ids are not compiled per network name. An implementation may ship a defaul
 
 A Template Provider that serves transaction data and a Full-Template Job Declaration Server should run in Strict Bitcoin Cash Mode by default. In Strict Bitcoin Cash Mode:
 
-1. On Template Distribution, when serving full-block transaction data: if the client sends `RequestExtensions` without `0x4C54`, or sends `CoinbaseOutputConstraints` before negotiating `0x4C54`, the server must reply with `RequestExtensions.Error`. The error sets `required_extensions = [0x4C54]`, echoes any unsupported requested IDs, and may use `request_id = 0` when the server closes before constraints. The server must not serve templates on that connection, and may close the connection after the error (or after `SetupConnection.Error`).
-2. On Full-Template Job Declaration (`DECLARE_TX_DATA` set): if the client does not negotiate `0x4C54`, the server must reply with `RequestExtensions.Error` listing `required_extensions = [0x4C54]`, and must refuse `AllocateMiningJobToken` until `0x4C54` is negotiated.
+1. On Template Distribution, when serving full-block transaction data: if the client sends `RequestExtensions` without `0x4C54`, or sends `CoinbaseOutputConstraints` before negotiating `0x4C54`, the server must reply with `RequestExtensions.Error`. The error sets `required_extensions = [0x4C54]`, echoes any unsupported requested IDs, and may use `request_id = 0` when the server closes before constraints. The server must not serve templates on that connection, and may close the connection after the error (or after `SetupConnection.Error`). The refusal is final for that connection: a client that wants the extension must reconnect and request `0x4C54` immediately after `SetupConnection.Success` (rule 3).
+2. On Full-Template Job Declaration (`DECLARE_TX_DATA` set): if the client does not negotiate `0x4C54`, the server must reply with `RequestExtensions.Error` listing `required_extensions = [0x4C54]`, and must refuse `AllocateMiningJobToken` on that connection. A client that wants the extension must reconnect and negotiate it there.
 3. A client in Strict Bitcoin Cash Mode that connects to a Template Provider serving transaction data, or to a Full-Template Job Declaration Server, must request `0x4C54` in a `RequestExtensions` sent right after `SetupConnection.Success`.
 4. If the server omits `0x4C54` from `RequestExtensions.Success`, returns `RequestExtensions.Error`, or does not reply within the wait of [Handshake Rules](#handshake-rules) rule 3, the client must fail over or stop with an explicit error naming the missing `0x4C54`. It must not continue in a degraded mode.
 
 #### Compatibility Mode
 
 1. An implementation may enable Compatibility Mode only by explicit configuration. It is meant for multi-coin or transitioning deployments kept below the core Stratum V2 limits: at most 65,535 transactions per template, replies of at most 16,777,215 bytes, and coinbase fields of at most 65,535 bytes.
-2. In Compatibility Mode, a server or client may continue without `0x4C54`. A server that supports none of the requested extensions replies with `RequestExtensions.Error` and an empty `required_extensions`.
+2. In Compatibility Mode, a server may serve a connection without `0x4C54`, and a client may continue on such a connection when the server allows it. A client cannot continue by its own choice alone: on a connection where the server requires the extension, the server refuses and the client fails over ([Strict Bitcoin Cash Mode](#strict-bitcoin-cash-mode) rule 4). A server that supports none of the requested extensions replies with `RequestExtensions.Error` and an empty `required_extensions`.
 3. In Compatibility Mode, both sides must log a warning at connect time. It must state that templates with more than 65,535 transactions, replies larger than 16,777,215 bytes, or coinbase fields of more than 65,535 bytes will fail (`template-too-large` on Template Distribution, a declaration error on Job Declaration).
 
 #### Worker Tracking
