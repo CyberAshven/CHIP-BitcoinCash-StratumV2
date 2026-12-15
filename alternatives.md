@@ -30,7 +30,7 @@ Verdict: rejected, because it would break every existing Stratum V2 implementati
 
 A Bitcoin Cash-only framing and codec stack beside the extensions would double implementation, fuzzing and testing work across a small number of Bitcoin Cash codebases. It would also split Bitcoin Cash software into two incompatible groups.
 
-It would not remove the need for chunked and paged transfers and delta bitmaps. Putting a multi-hundred-megabyte block in one Noise frame causes head-of-line blocking, large single-frame buffers, and stalls on tip changes that can not be aborted. The 6-byte extension framing and `0x0001` keep the Rust, C and C++ Stratum V2 codecs intact, while Bitcoin Cash nodes and pools can still require `0x4C54` through Strict Bitcoin Cash Mode.
+It would not remove the need for chunked and paged transfers and delta bitmaps. Putting a multi-hundred-megabyte block in one Noise frame causes head-of-line blocking, large single-frame buffers, and stalls on tip changes that can not be aborted. The 6-byte extension framing and `0x0001` keep the Rust, C and C++ Stratum V2 codecs intact, while Bitcoin Cash nodes and pools can still require `0x4C54` before they serve.
 
 Verdict: rejected, because it adds a second codec to maintain and still needs the same chunking.
 

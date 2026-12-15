@@ -69,11 +69,11 @@ Raising caps for large blocks could lead implementations to drop caps entirely. 
 
 ### Untested Large-Template Code Paths
 
-Code that runs only on large blocks can stay broken until a demand surge. Strict Bitcoin Cash Mode, the `0x02` rule and the conformance vectors make that code run on every connection; [Use of Strict Bitcoin Cash Mode by Default](rationale.md#use-of-strict-bitcoin-cash-mode-by-default) explains how.
+Code that runs only on large blocks can stay broken until a demand surge. Serving Bitcoin Cash, the `0x02` rule and the conformance vectors make that code run on every connection; [Use of a Required Extension by Default](rationale.md#use-of-a-required-extension-by-default) explains how.
 
 ### Mixed-Coin Pool Compatibility
 
-Multi-coin pools share codecs with Bitcoin. All Bitcoin Cash changes are additive through `0x0001`, and Compatibility Mode is an explicit opt-in for deployments that stay within core limits ([Compatibility Mode](README.md#compatibility-mode)).
+Multi-coin pools share codecs with Bitcoin. All Bitcoin Cash changes are additive through `0x0001`, and backward-compatible serving is an explicit opt-in for deployments that stay within core limits ([Backward Compatibility](README.md#backward-compatibility)).
 
 ### Consensus Changes Beyond the Wire Limits
 

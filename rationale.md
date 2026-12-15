@@ -9,7 +9,7 @@ This document explains the design decisions of [CHIP-2026-12 Stratum V2 for Bitc
 - [Use of Core Stratum V2 Framing and Negotiated Extensions](#use-of-core-stratum-v2-framing-and-negotiated-extensions)
 - [Use of a Bitcoin Cash Extension Namespace](#use-of-a-bitcoin-cash-extension-namespace)
 - [Use of Mandatory Replies to Extension Requests](#use-of-mandatory-replies-to-extension-requests)
-- [Use of Strict Bitcoin Cash Mode by Default](#use-of-strict-bitcoin-cash-mode-by-default)
+- [Use of a Required Extension by Default](#use-of-a-required-extension-by-default)
 - [Use of One Extension for Large Templates and Large Coinbases](#use-of-one-extension-for-large-templates-and-large-coinbases)
 - [Use of Delta Pushes with Merkle Path Verification](#use-of-delta-pushes-with-merkle-path-verification)
 - [Use of Empty-Template-First Tip Changes](#use-of-empty-template-first-tip-changes)
@@ -32,9 +32,9 @@ This proposal keeps the 6-byte frame header, the Noise transport, the Mining Pro
 
 The identifiers `0x4C54`, `0x5052` and `0x4D4D` lie in the range `0x4000` to `0x7FFF`, which core Stratum V2 keeps for experimental extensions. [Use of a Bitcoin Cash Extension Namespace](#use-of-a-bitcoin-cash-extension-namespace) covers the namespace, the position of the upstream project and the reference implementation, and worked examples for other chains.
 
-A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints, in Strict Bitcoin Cash Mode or, while it moves over, in Compatibility Mode. It adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
+A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints or, while it moves over, serves them backward-compatibly. It adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
 
-On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and coinbase fields of at most 65,535 bytes, the traffic is byte-for-byte core Stratum V2. This is what lets Compatibility Mode serve core clients below those limits.
+On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and coinbase fields of at most 65,535 bytes, the traffic is byte-for-byte core Stratum V2. This is what lets backward-compatible serving take core clients below those limits.
 
 ## Use of a Bitcoin Cash Extension Namespace
 
@@ -102,7 +102,7 @@ A node that serves one chain is never in that position, so it does not compare a
 
 This is why [Handshake Rules](README.md#handshake-rules) rule 5 forbids translating frames, and why rule 4 puts the chain on the endpoint. Both rules exist for the multi-chain layer. Remove that layer and the class of error disappears with it: no frame translation, no second tip, no second `prev_hash`, and no way to hand Bitcoin Cash work to an endpoint on another chain.
 
-A translator for Stratum V1 hardware has the same shape as a node. It bridges ASICs to one chain, so it inherits the same answer: no chain id and no mixing, with Strict Bitcoin Cash Mode deciding what it accepts ([Use of Translator Proxies for Stratum V1 Hardware](#use-of-translator-proxies-for-stratum-v1-hardware)). It becomes a multi-chain proxy only if someone builds it that way, and then rules 4 and 5 apply.
+A translator for Stratum V1 hardware has the same shape as a node. It bridges ASICs to one chain, so it inherits the same answer: no chain id and no mixing, with `0x4C54` required before it serves ([Use of Translator Proxies for Stratum V1 Hardware](#use-of-translator-proxies-for-stratum-v1-hardware)). It becomes a multi-chain proxy only if someone builds it that way, and then rules 4 and 5 apply.
 
 Integrated Stratum V2 is therefore the reference deployment, and the simplest correct one: one process, one chain, one set of listeners, and no middlebox that must be correct about a rule the node satisfies by construction.
 
@@ -122,11 +122,11 @@ Section 3.4 says ids in the experimental range must not be in production equipme
 
 Requiring every Bitcoin Cash server to answer `0x0001` turns that wait into one round trip. The client wait of `clamp(2 * setup_rtt, 250 ms, 10 s)` scales with the measured setup round trip. Slow links such as Tor are not cut off early, and a silent server is still detected within 10 seconds.
 
-## Use of Strict Bitcoin Cash Mode by Default
+## Use of a Required Extension by Default
 
 If `0x4C54` code ran only above 65,535 transactions or 65,535-byte coinbases, implementations could run for months on small blocks without exercising it. A demand surge would then break declarations across a pool at once.
 
-Three rules move that failure to the first connection. Strict Bitcoin Cash Mode refuses peers that lack `0x4C54` when they connect. A Full-Template Job Declaration Server uses the `U32` message `0x02` for every missing-transactions request, so that path runs on every declared job. The conformance suite tests both sides of 65,535 transactions and of 32,000,000 bytes.
+Three rules move that failure to the first connection. Serving Bitcoin Cash refuses peers that lack `0x4C54` when they connect. A Full-Template Job Declaration Server uses the `U32` message `0x02` for every missing-transactions request, so that path runs on every declared job. The conformance suite tests both sides of 65,535 transactions and of 32,000,000 bytes.
 
 A client that can not get `0x4C54` fails over or stops with an error that names it. It does not mine in a degraded mode that fails later, when blocks grow.
 

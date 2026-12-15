@@ -51,7 +51,7 @@
 
 This proposal specifies how Stratum V2 mining software works on Bitcoin Cash. It keeps the core Stratum V2 frame header and Noise transport, and adds Bitcoin Cash base rules and negotiated extensions. With them, templates, declared jobs and coinbases can reach the sizes that Bitcoin Cash consensus allows.
 
-The proposal sets Bitcoin Cash rules for two core extensions, Extensions Negotiation (`0x0001`) and Worker-Specific Hashrate Tracking (`0x0002`), and defines three new ones: Large Templates and Large Coinbases (`0x4C54`), Requested Payout Outputs (`0x5052`) and CashTokens Merge-Mining Disclosure (`0x4D4D`). Template Providers that serve transaction data and Full-Template Job Declaration use `0x4C54` by default, and a Compatibility Mode lets deployments that stay within core Stratum V2 limits run without it. The proposal also specifies Coinbase-Only Job Declaration on Bitcoin Cash, the covenant payout tree, rules for Stratum V1 Translator Proxies, and the node setups that feed Stratum V2 mining.
+The proposal sets Bitcoin Cash rules for two core extensions, Extensions Negotiation (`0x0001`) and Worker-Specific Hashrate Tracking (`0x0002`), and defines three new ones: Large Templates and Large Coinbases (`0x4C54`), Requested Payout Outputs (`0x5052`) and CashTokens Merge-Mining Disclosure (`0x4D4D`). Template Providers that serve transaction data and Full-Template Job Declaration use `0x4C54` by default, and backward-compatible serving lets deployments that stay within core Stratum V2 limits run without it. The proposal also specifies Coinbase-Only Job Declaration on Bitcoin Cash, the covenant payout tree, rules for Stratum V1 Translator Proxies, and the node setups that feed Stratum V2 mining.
 
 ## Why This Needs a CHIP
 
@@ -135,8 +135,8 @@ This section is normative. The words must, must not, should, should not and may 
 - **`DECLARE_TX_DATA`**: bit 0 (`0x00000001`) of `SetupConnection.flags` on the Job Declaration Protocol.
 - **Coinbase-Only Job Declaration**: Job Declaration with `DECLARE_TX_DATA` clear. The client declares only its coinbase and merkle path (core Stratum V2 calls this Coinbase-only Mode).
 - **Full-Template Job Declaration**: Job Declaration with `DECLARE_TX_DATA` set. The client also reveals its transaction list.
-- **Strict Bitcoin Cash Mode**: a configuration in which a server refuses peers that do not negotiate `0x4C54` ([Strict Bitcoin Cash Mode](#strict-bitcoin-cash-mode)).
-- **Compatibility Mode**: a configuration in which a server or client runs without `0x4C54` within core Stratum V2 limits ([Compatibility Mode](#compatibility-mode)).
+- **Serving Bitcoin Cash**: serving a connection that must negotiate `0x4C54` first, on Template Distribution with transaction data and on Full-Template Job Declaration ([Serving Bitcoin Cash](#serving-bitcoin-cash)).
+- **Backward-compatible serving**: serving a connection without `0x4C54`, within the core Stratum V2 limits, while clients catch up ([Backward Compatibility](#backward-compatibility)).
 - **Standard Channel**: a Mining Protocol channel on which the device receives only a merkle root (`NewMiningJob`). **Extended Channel**: a channel on which the client receives the coinbase prefix, suffix and merkle path (`NewExtendedMiningJob`), and on which it can set custom jobs.
 - **Translator Proxy**: a proxy that accepts Stratum V1 connections from devices and opens Extended Channels upstream.
 - **TemplateLimits**: message `0x09` of `0x4C54`, which carries the consensus bounds of one template.
@@ -306,20 +306,20 @@ Chain ids are not compiled per network name. An implementation may ship a defaul
 6. An implementation must enable `0x4C54`, `0x5052` and `0x4D4D` only on connections bound to the Bitcoin Cash chain ([Extension Namespace](#extension-namespace)). A multi-coin server must not grant them on a connection that serves another chain, and a multi-coin client must not request them there. An implementation that cannot establish the chain of a connection must not grant or request them on it.
 7. If the core Stratum V2 project allocates ids for these extensions, the ids of this proposal stay valid as aliases during a transition. A client may request both ids of one extension in one `RequestExtensions`. The server grants at most one id of each pair, the allocated id when it supports it, and that connection uses only the granted id. Messages, payload layouts and rules are the same under either id.
 
-#### Strict Bitcoin Cash Mode
+#### Serving Bitcoin Cash
 
-A Template Provider that serves transaction data and a Full-Template Job Declaration Server should run in Strict Bitcoin Cash Mode by default. In Strict Bitcoin Cash Mode:
+A Template Provider that serves transaction data and a Full-Template Job Declaration Server serve Bitcoin Cash by default: each connection must negotiate `0x4C54` before it is served. In that default:
 
 1. On Template Distribution, when serving full-block transaction data: if the client sends `RequestExtensions` without `0x4C54`, or sends `CoinbaseOutputConstraints` before negotiating `0x4C54`, the server must reply with `RequestExtensions.Error`. The error sets `required_extensions = [0x4C54]`, echoes any unsupported requested IDs, and may use `request_id = 0` when the server closes before constraints. The server must not serve templates on that connection, and may close the connection after the error (or after `SetupConnection.Error`). The refusal is final for that connection: a client that wants the extension must reconnect and request `0x4C54` immediately after `SetupConnection.Success` (rule 3).
 2. On Full-Template Job Declaration (`DECLARE_TX_DATA` set): if the client does not negotiate `0x4C54`, the server must reply with `RequestExtensions.Error` listing `required_extensions = [0x4C54]`, and must refuse `AllocateMiningJobToken` on that connection. A client that wants the extension must reconnect and negotiate it there.
-3. A client in Strict Bitcoin Cash Mode that connects to a Template Provider serving transaction data, or to a Full-Template Job Declaration Server, must request `0x4C54` in a `RequestExtensions` sent right after `SetupConnection.Success`.
+3. A client that connects to a Template Provider serving transaction data, or to a Full-Template Job Declaration Server, must request `0x4C54` in a `RequestExtensions` sent right after `SetupConnection.Success`.
 4. If the server omits `0x4C54` from `RequestExtensions.Success`, returns `RequestExtensions.Error`, or does not reply within the wait of [Handshake Rules](#handshake-rules) rule 3, the client must fail over or stop with an explicit error naming the missing `0x4C54`. It must not continue in a degraded mode.
 
-#### Compatibility Mode
+#### Backward Compatibility
 
-1. An implementation may enable Compatibility Mode only by explicit configuration. It is meant for multi-coin or transitioning deployments kept below the core Stratum V2 limits: at most 65,535 transactions per template, replies of at most 16,777,215 bytes, and coinbase fields of at most 65,535 bytes.
-2. In Compatibility Mode, a server may serve a connection without `0x4C54`, and a client may continue on such a connection when the server allows it. A client cannot continue by its own choice alone: on a connection where the server requires the extension, the server refuses and the client fails over ([Strict Bitcoin Cash Mode](#strict-bitcoin-cash-mode) rule 4). A server that supports none of the requested extensions replies with `RequestExtensions.Error` and an empty `required_extensions`.
-3. In Compatibility Mode, both sides must log a warning at connect time. It must state that templates with more than 65,535 transactions, replies larger than 16,777,215 bytes, or coinbase fields of more than 65,535 bytes will fail (`template-too-large` on Template Distribution, a declaration error on Job Declaration).
+1. An implementation may serve backward-compatibly only by explicit configuration. It is meant for multi-coin or transitioning deployments kept below the core Stratum V2 limits: at most 65,535 transactions per template, replies of at most 16,777,215 bytes, and coinbase fields of at most 65,535 bytes.
+2. In backward-compatible serving, a server may serve a connection without `0x4C54`, and a client may continue on such a connection when the server allows it. A client cannot continue by its own choice alone: on a connection where the server requires the extension, the server refuses and the client fails over ([Serving Bitcoin Cash](#serving-bitcoin-cash) rule 4). A server that supports none of the requested extensions replies with `RequestExtensions.Error` and an empty `required_extensions`.
+3. In backward-compatible serving, both sides must log a warning at connect time. It must state that templates with more than 65,535 transactions, replies larger than 16,777,215 bytes, or coinbase fields of more than 65,535 bytes will fail (`template-too-large` on Template Distribution, a declaration error on Job Declaration).
 
 #### Worker Tracking
 
@@ -784,7 +784,7 @@ channel_id: U32 | job_id: U32 | category: U256 | n: U16 | aux_proof_v2: B[n] | m
 
 - [Use of Core Stratum V2 Framing and Negotiated Extensions](rationale.md#use-of-core-stratum-v2-framing-and-negotiated-extensions)
 - [Use of Mandatory Replies to Extension Requests](rationale.md#use-of-mandatory-replies-to-extension-requests)
-- [Use of Strict Bitcoin Cash Mode by Default](rationale.md#use-of-strict-bitcoin-cash-mode-by-default)
+- [Use of a Required Extension by Default](rationale.md#use-of-a-required-extension-by-default)
 - [Use of One Extension for Large Templates and Large Coinbases](rationale.md#use-of-one-extension-for-large-templates-and-large-coinbases)
 - [Use of Delta Pushes with Merkle Path Verification](rationale.md#use-of-delta-pushes-with-merkle-path-verification)
 - [Use of Empty-Template-First Tip Changes](rationale.md#use-of-empty-template-first-tip-changes)
