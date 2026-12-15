@@ -40,6 +40,22 @@ The chain id does not travel in every frame. A frame carries only `extension_typ
 - A prefix is enough for a log line, such as `bch:0000000000651ef9`. A prefix must never be used where the full value is required, and it must never be sent to a peer as an identity.
 - Test networks and other forks use their own chain id, taken from their own first block. They do not inherit the mainnet value or its alias.
 
+## Testnets and resets
+
+A test network derives its chain id the same way a main network does: the hash of the first block that only that chain has.
+
+- Never a block height. Two chains have blocks at the same height, so a height identifies nothing.
+- Never the fork point, or any block before it. The last shared block belongs to the parent chain, so its hash is the parent chain id. Using it gives two chains one id by construction.
+- A testnet forked from Bitcoin Cash mainnet takes the hash of the first block it mines for itself, not the hash of the mainnet block it forked from.
+
+A reset produces a new chain. The first block after the reset is a block only the new chain has, so the new chain has a new chain id. The previous id is retired with the chain it identified. It is not reassigned, and it is not an alias of the new one.
+
+A chain with no block of its own has no chain identity. A regtest starts from a fixed genesis that every regtest shares, and a snapshot clone repeats its source up to the snapshot height. Such chains carry the same chain id by construction, and no id can separate them. An implementation must treat them as a local mode: the id check is disabled or set from local configuration, and the chain is never presented to a peer that expects a public chain id.
+
+If two chains do carry the same chain id, the endpoint still decides which chain a connection serves ([Extension Namespace](README.md#extension-namespace) rule 4). A server that fronts several chains must bind them by endpoint and must not rely on the chain id alone to separate them.
+
+A public testnet that expects third-party connections should have a row here, and the row should be marked retired after a reset. A private testnet needs no row.
+
 ## Bitcoin Cash extension ids
 
 | `extension_type` | Wire values | Name | Protocols | Section |
@@ -60,5 +76,5 @@ The chain id does not travel in every frame. A frame carries only `extension_typ
 ## Change rules
 
 - A published id does not move. If a global allocation arrives, the allocated id becomes the primary and the published id stays valid as an alias ([Handshake Rules](README.md#handshake-rules) rule 7).
-- A chain id never changes. A fork produces a new chain, and the new chain gets a new `chain_id` from its own first block.
+- A chain id never changes. A fork produces a new chain, and the new chain gets a new `chain_id` from its own first block. A reset likewise produces a new chain, so the previous id retires with the chain it identified and is not reassigned.
 - A record is corrected only to fix a mistake in the record, never to reassign a meaning.

@@ -284,7 +284,7 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 This proposal defines that namespace for Bitcoin Cash. The meaning of an `extension_type` value is the pair `(chain_id, extension_type)`, not the 16-bit value alone:
 
 1. On a connection bound to the Bitcoin Cash chain, `extension_type` values in `0x4000` to `0x7FFF` mean what this proposal or a later Bitcoin Cash CHIP assigns. The same value on another chain means what that chain assigns, or nothing.
-2. `chain_id` changes at every fork and is not the genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share. This proposal uses the hash of block `478,559`, the first Bitcoin Cash block: `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec`.
+2. `chain_id` changes at every fork and is not the genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share. It is the hash of the first block that exists only on that chain, never a block height and never a block that another chain also has. This proposal uses the hash of block `478,559`, the first Bitcoin Cash block: `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec`.
 3. A Bitcoin Cash implementation must not give a value in that range a meaning other than the one this proposal or a later Bitcoin Cash CHIP assigns, and must not assume that a value assigned on another chain carries its Bitcoin Cash meaning.
 4. The chain of a connection is established by its endpoint. A server that serves several chains should use a separate endpoint for each. An implementation that cannot establish the chain of a connection must not grant or request these ids on it.
 5. Frames are not translated between chains. A proxy that fronts several chains forwards bytes and must not rewrite extension ids.
@@ -293,6 +293,8 @@ This proposal defines that namespace for Bitcoin Cash. The meaning of an `extens
 Worked examples for other chains are in [Use of a Bitcoin Cash Extension Namespace](rationale.md#use-of-a-bitcoin-cash-extension-namespace). The recorded chain ids and extension ids are in [registry.md](registry.md).
 
 An implementation should hardcode the chain id of Bitcoin Cash as a constant and accept a short alias in configuration, such as `bch` or `bch-mainnet`, which it resolves to the full hash before use. For logs it may print a prefix, such as `bch:0000000000651ef9`. A prefix is not an identity: where the full chain id is required, the implementation must compare all 32 bytes.
+
+Chain ids are not compiled per network name. An implementation may ship a default for Bitcoin Cash mainnet, which does not reset. Any other chain takes its chain id from configuration, or learns it from the endpoint. A testnet reset produces a new chain with a new chain id, so a table of network names in code would turn every reset into a release of every dependency. Testnets, resets and chains without a block of their own are covered in [Testnets and resets](registry.md#testnets-and-resets).
 
 #### Handshake Rules
 
@@ -880,7 +882,7 @@ This specification builds on the following work:
 
 ## Changelog
 
-- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules and the deviation from the experimental id rule.
+- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, and the deviation from the experimental id rule.
 
 ## Copyright
 
