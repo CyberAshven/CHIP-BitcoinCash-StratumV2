@@ -284,7 +284,7 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 This proposal defines that namespace for Bitcoin Cash. The meaning of an `extension_type` value is the pair `(chain_id, extension_type)`, not the 16-bit value alone:
 
 1. On a connection bound to the Bitcoin Cash chain, `extension_type` values in `0x4000` to `0x7FFF` mean what this proposal or a later Bitcoin Cash CHIP assigns. The same value on another chain means what that chain assigns, or nothing.
-2. `chain_id` changes at every fork and is not the genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share. This proposal uses the hash of block `478,559`, the first Bitcoin Cash block.
+2. `chain_id` changes at every fork and is not the genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share. This proposal uses the hash of block `478,559`, the first Bitcoin Cash block: `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec`.
 3. A Bitcoin Cash implementation must not give a value in that range a meaning other than the one this proposal or a later Bitcoin Cash CHIP assigns, and must not assume that a value assigned on another chain carries its Bitcoin Cash meaning.
 4. The chain of a connection is established by its endpoint. A server that serves several chains should use a separate endpoint for each. An implementation that cannot establish the chain of a connection must not grant or request these ids on it.
 5. Frames are not translated between chains. A proxy that fronts several chains forwards bytes and must not rewrite extension ids.
