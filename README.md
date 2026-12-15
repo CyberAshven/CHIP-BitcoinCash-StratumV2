@@ -879,7 +879,7 @@ Status as of 2026-12-14. The CHIP maintainer maintains BitcoinCash-p2poolv2 and 
 This specification builds on the following work:
 
 - the upstream Stratum V2 specification ([`stratum-mining/sv2-spec`](https://github.com/stratum-mining/sv2-spec));
-- ABLA ([CHIP-2023-04](https://gitlab.com/0353F40E/ebaa)) and the keyless payout-commitment switch design by `bitcoincashautist`;
+- ABLA ([CHIP-2023-04](https://gitlab.com/0353F40E/ebaa)) and the keyless payout-commitment switch design by `bitcoincashautist` ([gist](https://gist.github.com/A60AB5450353F40E/56e61ea9f90e78e64e6e0d6d3dc3a343));
 - Pickaxe (`pickaxe-miner`) for the `CTMM` and `CTMD` v2 and `0x4D4D` merge-mining disclosure format;
 - Knuth (`k-nuth/kth`) for native Template Distribution on Bitcoin Cash;
 - `BitcoinCash-p2poolv2` for the first `0x4C54`, `0x5052` and covenant payout tree implementations and test runs.
