@@ -182,7 +182,7 @@ The proposed upstream payout extension `0x0003` ([sv2-spec PR #203](https://gith
 | Update cadence | Periodic weight tables | Every share (about 10 seconds on BitcoinCash-p2poolv2), changing the anchor and the split |
 | Overflow | Fixed payee scripts and scalar weights only | The tree root script embeds the `base_unit` sum `V` and the output hash `H`, which static weights can not express |
 
-Adopting `0x0003` in P2Poolv2 would need four incompatible share-chain rule changes: a custodial `pool_payout` output, reordered outputs, 64-bit weights, and no `coinbase_prefix` commitment. It still could not express the root of the covenant payout tree. `0x5052` instead returns the outputs that the pool computes for each job token, byte for byte, and lets a second node recompute them.
+Adopting `0x0003` in P2Poolv2 would need four incompatible share-chain rule changes: an operator-controlled `pool_payout` output, reordered outputs, 64-bit weights, and no `coinbase_prefix` commitment. It still could not express the root of the covenant payout tree. `0x5052` instead returns the outputs that the pool computes for each job token, byte for byte, and lets a second node recompute them.
 
 The rows above describe BitcoinCash-p2poolv2, the first implementation. A pool run by one operator differs on the share commitment, the weight width and the update cadence, and agrees on custody, output order and the tree. That difference is in the implementation, not in the extension.
 
