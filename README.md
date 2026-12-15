@@ -668,7 +668,7 @@ request_id: U32 | coinbase_tx_outputs_chunk: B0_16M
 
 1. A Job Declaration connection may hold output sets for at most 8 open tokens. A pool that receives a request for a 9th must close the connection.
 2. A node must limit `VerifyPayoutOutputs` to 1 request in flight and at most 4 requests per second per connection. It must answer excess requests with `verify-rate-limited`, and must not close the connection for them.
-3. A node must reject anchors more than `MAX_VERIFY_ANCHOR_DEPTH = 100` shares below its confirmed tip with `unknown-anchor`.
+3. A node must reject a token whose payout anchor lies more than `MAX_VERIFY_ANCHOR_DEPTH` below its confirmed tip with `unknown-anchor`. A share-chain pool counts the depth in shares and sets the constant to `100`. A pool with another anchor counts it in that unit and sets the constant to cover the reorganisation distance that the pool serves.
 4. Sending one of the error codes below must not close the connection. A malformed frame must close the connection.
 
 | Error Code | Condition |
@@ -678,7 +678,7 @@ request_id: U32 | coinbase_tx_outputs_chunk: B0_16M
 | `invalid-request` | Unresolved identity, height 0, missing height push or `coinbase_script_head` longer than 23 bytes, invalid value |
 | `payout-outputs-too-large` | Outputs exceed the active `max_coinbase_size`, or exceed 65,535 bytes when `0x4C54` is not negotiated |
 | `payout-outputs-unavailable` | No payout set exists for the token yet (on a share-chain pool, no PPLNS weights for the window), or the node does not serve payout outputs |
-| `unknown-anchor` | Verify anchor missing, uncached, missing its Bitcoin Cash header, or more than 100 shares deep |
+| `unknown-anchor` | Verify anchor missing, uncached, missing its Bitcoin Cash header, or deeper than `MAX_VERIFY_ANCHOR_DEPTH` |
 | `verify-rate-limited` | Verify concurrency (more than 1) or rate (more than 4 per second) exceeded |
 
 ### Covenant Payout Tree
