@@ -32,7 +32,7 @@ This proposal keeps the 6-byte frame header, the Noise transport, the Mining Pro
 
 The identifiers `0x4C54`, `0x5052` and `0x4D4D` lie in the range `0x4000` to `0x7FFF`, which core Stratum V2 keeps for experimental extensions. [Use of a Bitcoin Cash Extension Namespace](#use-of-a-bitcoin-cash-extension-namespace) covers the namespace, the position of the upstream project and the reference implementation, and worked examples for other chains.
 
-A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints and keeps core behaviour on its Bitcoin endpoints. Multi-coin operation is not what backward-compatible serving is for: a server that already answers `0x0001` grants the ids per endpoint. That allowance exists for a Bitcoin Cash deployment whose clients have not caught up. The pool adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
+A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints and keeps core behaviour on its Bitcoin endpoints. Multi-coin operation is not the reason for backward-compatible serving: a server that already answers `0x0001` grants the ids per endpoint. The allowance exists because a Bitcoin Cash deployment may reach a running pool before its clients catch up, and it ends when they do. The pool adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
 
 On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and coinbase fields of at most 65,535 bytes, the traffic is byte-for-byte core Stratum V2. This is what lets backward-compatible serving take core clients below those limits.
 
@@ -129,6 +129,8 @@ If `0x4C54` code ran only above 65,535 transactions or 65,535-byte coinbases, im
 Three rules move that failure to the first connection. Serving Bitcoin Cash refuses peers that lack `0x4C54` when they connect. A Full-Template Job Declaration Server uses the `U32` message `0x02` for every missing-transactions request, so that path runs on every declared job. The conformance suite tests both sides of 65,535 transactions and of 32,000,000 bytes.
 
 A client that can not get `0x4C54` fails over or stops with an error that names it. It does not mine in a degraded mode that fails later, when blocks grow.
+
+Backward-compatible serving is the one way around that, and it is a transition, not a resting place. It exists so a running pool is not forced into a flag day, and it ends when the clients it serves negotiate `0x4C54`. A deployment that never intends to require the extension is not following this proposal; it is only postponing the connection failure the extension exists to surface.
 
 ## Use of One Extension for Large Templates and Large Coinbases
 

@@ -317,9 +317,10 @@ A Template Provider that serves transaction data and a Full-Template Job Declara
 
 #### Backward Compatibility
 
-1. An implementation may serve backward-compatibly only by explicit configuration. It is meant for transitioning deployments kept below the core Stratum V2 limits: at most 65,535 transactions per template, replies of at most 16,777,215 bytes, and coinbase fields of at most 65,535 bytes. A multi-coin server does not need it: it already answers `0x0001` and grants the ids per endpoint ([Handshake Rules](#handshake-rules) rule 6).
+1. An implementation may serve backward-compatibly only by explicit configuration, and only while clients catch up. It is meant for deployments kept below the core Stratum V2 limits: at most 65,535 transactions per template, replies of at most 16,777,215 bytes, and coinbase fields of at most 65,535 bytes. Multi-coin operation is not the reason for it: a server that already answers `0x0001` grants the ids per endpoint ([Handshake Rules](#handshake-rules) rule 6). A multi-coin deployment uses the allowance on its Bitcoin Cash endpoints only, and only until the clients it serves negotiate `0x4C54`.
 2. In backward-compatible serving, a server may serve a connection without `0x4C54`, and a client may continue on such a connection when the server allows it. A client cannot continue by its own choice alone: on a connection where the server requires the extension, the server refuses and the client fails over ([Serving Bitcoin Cash](#serving-bitcoin-cash) rule 4). A server that supports none of the requested extensions replies with `RequestExtensions.Error` and an empty `required_extensions`.
 3. In backward-compatible serving, both sides must log a warning at connect time. It must state that templates with more than 65,535 transactions, replies larger than 16,777,215 bytes, or coinbase fields of more than 65,535 bytes will fail (`template-too-large` on Template Distribution, a declaration error on Job Declaration).
+4. Backward-compatible serving ends with the transition. A server should turn it off once every client it serves negotiates `0x4C54`, and a new deployment should not enable it. Serving Bitcoin Cash is the behaviour this proposal expects; the allowance exists only so that a deployment reaches it without a flag day.
 
 #### Worker Tracking
 
