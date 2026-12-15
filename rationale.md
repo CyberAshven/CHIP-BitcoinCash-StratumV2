@@ -172,7 +172,7 @@ Full-Template stays for the cases in which the pool needs to see transactions ([
 
 The proposed upstream payout extension `0x0003` ([sv2-spec PR #203](https://github.com/stratum-mining/sv2-spec/pull/203), open) is built for custodial pools. A non-custodial pool that pays every payee in the coinbase differs on every row below.
 
-| Property | Upstream `0x0003` (sv2-spec PR #203) | Bitcoin Cash non-custodial P2Pool (`0x5052`) |
+| Property | Upstream `0x0003` (sv2-spec PR #203) | Bitcoin Cash non-custodial pool (`0x5052`, P2Poolv2 today) |
 |---|---|---|
 | Custody model | Remainder goes to the operator-controlled `pool_payout` | No operator custody; every payee paid in the coinbase |
 | Output order | `pool_payout`, payouts, fixed outputs, client outputs | Output 0 = `CTMM` commitment, PPLNS outputs, padding, share commitment last |
@@ -181,7 +181,28 @@ The proposed upstream payout extension `0x0003` ([sv2-spec PR #203](https://gith
 | Update cadence | Periodic weight tables | Every share (about 10 seconds on BitcoinCash-p2poolv2), changing the anchor and the split |
 | Overflow | Fixed payee scripts and scalar weights only | The tree root script embeds the `base_unit` sum `V` and the output hash `H`, which static weights can not express |
 
-Adopting `0x0003` would need four incompatible share-chain rule changes: a custodial `pool_payout` output, reordered outputs, 64-bit weights, and no `coinbase_prefix` commitment. It still could not express the root of the covenant payout tree. `0x5052` instead returns the outputs that the pool computes for each job token, byte for byte, and lets a second node recompute them.
+Adopting `0x0003` in P2Poolv2 would need four incompatible share-chain rule changes: a custodial `pool_payout` output, reordered outputs, 64-bit weights, and no `coinbase_prefix` commitment. It still could not express the root of the covenant payout tree. `0x5052` instead returns the outputs that the pool computes for each job token, byte for byte, and lets a second node recompute them.
+
+The rows above describe BitcoinCash-p2poolv2, the first implementation. A pool run by one operator differs on the share commitment, the weight width and the update cadence, and agrees on custody, output order and the tree. That difference is in the implementation, not in the extension.
+
+### Who the extension is for
+
+A miner on a pool that it does not run can not see the payout split until it checks it. A miner on its own node needs nothing: the node computes the outputs, and the share chain or the payout rule already binds them. The objection to PR #249, that a P2Pool miner validates its own node, is therefore correct, and it is why this proposal does not claim to improve the self-run case. It says nothing about the remote case, which is the case the extension serves.
+
+The beneficiary is any miner on a direct-payout pool that it does not operate. That pool may be run by one operator or by a share chain. Custody, not topology, decides whether the extension applies.
+
+### What the second node can check
+
+`0x5052 0x04` is only as strong as the node that answers it.
+
+| Pool | Who can recompute the outputs | What the miner gains |
+|---|---|---|
+| P2Pool, miner runs its own node | the miner | nothing; the share chain already binds the split |
+| P2Pool, remote node | any other P2Pool node | a check by a node the operator does not control |
+| One operator, payout rule and token format published | any independent node that runs the same rule | a check without trusting that operator |
+| One operator, rule private | only that operator | the messages exist, the trust does not change |
+
+The last row is the limit, and it is worth stating. The extension standardizes the question and the answer, not the rule behind them. A pool that wants the check to mean something publishes its payout rule and token format, so that an independent node can recompute; a pool that keeps them private has a second machine, not a second opinion. P2Poolv2 is in the third row by construction, because its rule is the protocol.
 
 ## Use of the Covenant Payout Tree
 

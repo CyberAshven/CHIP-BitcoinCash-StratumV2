@@ -99,7 +99,7 @@ A node team can stay out of Stratum V2 and serve work over its Node API, or serv
 
 ### Pools
 
-Centralized and multi-coin pools reuse core Stratum V2 framing, the Mining Protocol and core Job Declaration messages, with additive handlers for the extensions they need. Custodial pools can keep single-output payouts ([Requested Payout Outputs](#requested-payout-outputs-0x5052)). Direct-payout pools get coinbases up to `max_coinbase_size` over Job Declaration, and the covenant payout tree for larger payee sets.
+Centralized and multi-coin pools reuse core Stratum V2 framing, the Mining Protocol and core Job Declaration messages, with additive handlers for the extensions they need. Custodial pools can keep single-output payouts ([Requested Payout Outputs](#requested-payout-outputs-0x5052)). Direct-payout pools get coinbases up to `max_coinbase_size` over Job Declaration, and the covenant payout tree for larger payee sets. A centralized pool that pays its miners in the coinbase is a direct-payout pool, so it follows the same rules as a share-chain pool and supports `0x5052` when it serves Job Declaration.
 
 ### Miners and Proxies
 
@@ -152,6 +152,7 @@ This section is normative. The words must, must not, should, should not and may 
 - **P2PKH**, **P2SH20**, **P2SH32**: output types; a P2PKH output is 34 bytes.
 - **BIP34**: the block height push at the start of the coinbase scriptSig. **BIP14**: the node subversion string format.
 - **Custodial pool**: a pool that receives the block reward and pays miners later. **Direct-payout pool** (non-custodial): a pool that pays miners in the coinbase.
+- **Payout anchor**: the pool-defined value that a job token commits to, from which the pool computes the coinbase outputs of that token. On a share-chain pool the anchor is a share.
 - **PPS**: Pay-Per-Share, a custodial scheme that pays for each share when it arrives. **FPPS**: Full-Pay-Per-Share, PPS that also pays expected transaction fees. **PPLNS**: Pay-Per-Last-N-Shares, a scheme in which a found block pays the shares of a recent window.
 - **P2Pool**: a decentralized pool whose nodes keep a **share chain**, a chain of shares from which PPLNS payouts are computed.
 - **Covenant payout tree**: the keyless transaction tree that pays payees who do not fit in the coinbase ([Covenant Payout Tree](#covenant-payout-tree)).
@@ -589,6 +590,8 @@ A Translator Proxy accepts Stratum V1 connections from mining devices and opens 
 
 Extension `0x5052` lets a Job Declaration Client obtain, over the encrypted Job Declaration connection, the coinbase outputs that a direct-payout pool requires for a job token, and lets a second node verify them.
 
+A direct-payout pool pays its miners in the coinbase and can be run by one operator or by a share chain. `0x5052` applies to either: the pool computes the output set for each job token, the miner runs a Job Declaration Client that requests it, and an independent node can recompute it. Custody decides whether the extension applies; topology does not.
+
 #### Support and Negotiation
 
 1. A non-custodial direct-payout pool that serves Job Declaration (such as BitcoinCash-p2poolv2) must support `0x5052`. A custodial pool may omit `0x5052` and keep single-output custodial payouts.
@@ -603,7 +606,7 @@ Extension `0x5052` lets a Job Declaration Client obtain, over the encrypted Job 
 | `0x00` | `RequestPayoutOutputs` | Client -> Pool | Request the coinbase outputs and scriptSig prefix for a job token |
 | `0x01` | `RequestPayoutOutputs.Success` | Pool -> Client | Returns outputs (the tail, if `0x07` chunks preceded), version, sequence, lock time and `coinbase_prefix` |
 | `0x02` | `RequestPayoutOutputs.Error` | Pool -> Client | Refusal or staleness error code |
-| `0x03` | `PayoutOutputsStale` | Pool -> Client | Notice that the share-chain anchor or the Bitcoin Cash tip moved |
+| `0x03` | `PayoutOutputsStale` | Pool -> Client | Notice that the payout anchor or the Bitcoin Cash tip moved |
 | `0x04` | `VerifyPayoutOutputs` | Client -> Pool | Independent verification against a second node |
 | `0x05` | `VerifyPayoutOutputs.Success` | Pool -> Client | Deterministically recomputed output set for byte-for-byte comparison |
 | `0x06` | `VerifyPayoutOutputs.Error` | Pool -> Client | Verification error or rate-limit code |
@@ -642,7 +645,7 @@ Pool to client.
 #### Messages 0x02 to 0x06
 
 - `0x02` `RequestPayoutOutputs.Error`: `request_id: U32 | error_code: STR0_255`.
-- `0x03` `PayoutOutputsStale`: empty payload (0 bytes). The pool must send it whenever the token-anchoring share or the active Bitcoin Cash tip changes. The client should keep mining its last valid installed job, allocate a fresh token and request outputs again, and should not fail over on staleness alone.
+- `0x03` `PayoutOutputsStale`: empty payload (0 bytes). The pool must send it whenever the payout anchor of the token moves (on a share-chain pool, the anchoring share) or the active Bitcoin Cash tip changes. The client should keep mining its last valid installed job, allocate a fresh token and request outputs again, and should not fail over on staleness alone.
 - `0x04` `VerifyPayoutOutputs`: the layout of `0x00` with `user_identifier: STR0_255` inserted right after `mining_job_token` (the `AllocateMiningJobToken.user_identifier` identity). A client sends it to a second node that did not issue the token. That node must recompute the outputs deterministically, without storing state or allocating tokens.
 - `0x05` `VerifyPayoutOutputs.Success`: the layout of `0x01`, preceded by `0x07` chunks when the outputs are more than 65,535 bytes and `0x4C54` is negotiated.
 - `0x06` `VerifyPayoutOutputs.Error`: the layout of `0x02`.
@@ -671,10 +674,10 @@ request_id: U32 | coinbase_tx_outputs_chunk: B0_16M
 | Error Code | Condition |
 |---|---|
 | `invalid-mining-job-token` | Token unknown, expired, used, or fails to decode in verify |
-| `stale-payout-outputs` | The share-chain anchor of the token, or the Bitcoin Cash template tip or bits, moved |
+| `stale-payout-outputs` | The payout anchor of the token (on a share-chain pool, the anchoring share), or the Bitcoin Cash template tip or bits, moved |
 | `invalid-request` | Unresolved identity, height 0, missing height push or `coinbase_script_head` longer than 23 bytes, invalid value |
 | `payout-outputs-too-large` | Outputs exceed the active `max_coinbase_size`, or exceed 65,535 bytes when `0x4C54` is not negotiated |
-| `payout-outputs-unavailable` | No PPLNS weights available for the window, or the node is not in share-chain payout mode |
+| `payout-outputs-unavailable` | No payout set exists for the token yet (on a share-chain pool, no PPLNS weights for the window), or the node does not serve payout outputs |
 | `unknown-anchor` | Verify anchor missing, uncached, missing its Bitcoin Cash header, or more than 100 shares deep |
 | `verify-rate-limited` | Verify concurrency (more than 1) or rate (more than 4 per second) exceeded |
 

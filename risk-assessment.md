@@ -51,7 +51,7 @@ A slow or hostile client could delay templates for other miners. Template Provid
 
 ### Verification Load on Requested Payout Outputs
 
-`VerifyPayoutOutputs` makes a node walk its share chain. The anchor depth limit (`MAX_VERIFY_ANCHOR_DEPTH = 100`), one request in flight and four requests per second per connection bound that work, while still allowing cross-checks between independent nodes ([Limits and Error Codes](README.md#limits-and-error-codes)).
+`VerifyPayoutOutputs` makes a node walk the payout state behind the token, which on a share-chain pool is its share chain. The anchor depth limit (`MAX_VERIFY_ANCHOR_DEPTH = 100`), one request in flight and four requests per second per connection bound that work, while still allowing cross-checks between independent nodes ([Limits and Error Codes](README.md#limits-and-error-codes)).
 
 ### Hidden Merge-Mining Leaves
 
