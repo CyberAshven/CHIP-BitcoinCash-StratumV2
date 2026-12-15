@@ -290,7 +290,7 @@ This proposal defines that namespace for Bitcoin Cash. The meaning of an `extens
 5. Frames are not translated between chains. A proxy that fronts several chains forwards bytes and must not rewrite extension ids.
 6. If core Stratum V2 allocates global ids for these extensions, the ids of this proposal stay valid as aliases ([Handshake Rules](#handshake-rules) rule 7).
 
-Worked examples for other chains are in [Use of a Bitcoin Cash Extension Namespace](rationale.md#use-of-a-bitcoin-cash-extension-namespace).
+Worked examples for other chains are in [Use of a Bitcoin Cash Extension Namespace](rationale.md#use-of-a-bitcoin-cash-extension-namespace). The recorded chain ids and extension ids are in [registry.md](registry.md).
 
 #### Handshake Rules
 

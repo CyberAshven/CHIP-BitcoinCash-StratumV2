@@ -44,7 +44,7 @@ The proposal therefore keys the meaning of an `extension_type` value on a pair, 
 
 ### Examples
 
-The chain id below is the hash of that block on that chain, not the block height.
+The chain id below is the hash of that block on that chain, not the block height. The records that count are in [registry.md](registry.md); the rows below are illustrations, and a chain publishes its own row when it ships.
 
 | Chain | Chain id | Range it may define | Result |
 |---|---|---|---|
