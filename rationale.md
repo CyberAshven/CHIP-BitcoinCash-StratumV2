@@ -83,6 +83,10 @@ This is why an implementation must not compile a table of chain ids keyed by net
 3. Bind the ids to its own endpoints, and refuse them on a connection whose chain it cannot establish.
 4. Answer `0x0001`, and never rewrite extension ids in a proxy.
 
+A server that serves one chain does not compare a chain id. A client from another chain either hashes a Bitcoin Cash template, which is valid Bitcoin Cash work, or submits work that Bitcoin Cash validation rejects. Neither case costs the chain anything, and neither is a reason to bind ids more tightly inside a single-chain node.
+
+The binding rules protect the other direction. A Bitcoin Cash client pointed at a foreign endpoint must not mine there, and must not be granted a Bitcoin Cash id on that connection. That is a Bitcoin Cash user losing money, which is why the rules exist. A Bitcoin client reaching a Bitcoin Cash server is the harmless case, and a node does not defend against it.
+
 ### Relationship to upstream and the reference implementation
 
 Upstream is the Stratum V2 specification and its reference implementation, the SRI libraries (`stratum-mining/stratum`). The specification owns the frame header, Noise, the core messages and the Bitcoin-only extensions. This proposal keeps all of them unchanged: it adds no core message and no TLV field to a core message, and it uses ids only in the range the specification sets aside for non-production experiments.
