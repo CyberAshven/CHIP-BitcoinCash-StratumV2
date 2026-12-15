@@ -6,7 +6,7 @@
         Maintainer: CyberAshven
         Status: Draft
         Initial Publication Date: Not yet published
-        Latest Revision Date: 2026-12-14
+        Latest Revision Date: 2026-12-15
         Version: 0.0.1
 
 <details>
@@ -277,6 +277,21 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 | `0x01` | `RequestExtensions.Success` | Server -> Client | `request_id: U16 \| supported_extensions: SEQ0_64K[U16]` |
 | `0x02` | `RequestExtensions.Error` | Server -> Client | `request_id: U16 \| unsupported_extensions: SEQ0_64K[U16] \| required_extensions: SEQ0_64K[U16]` |
 
+#### Extension Namespace
+
+`extension_type` is a 16-bit field, and core Stratum V2 assigns its values for Bitcoin. [Section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps `0x4000` to `0x7FFF` for experimental extensions and out of production equipment unless the core project allocates an id. The core project does not allocate ids for Bitcoin Cash: its repository "specifies Stratum V2 for Bitcoin", and it closed a direct-payout extension as out of scope because no Bitcoin deployment wanted it ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249)). Stratum V2 maintainers have stated that other chains should use an extension namespace of their own instead of sharing the one Bitcoin uses (2026-12-15).
+
+This proposal defines that namespace for Bitcoin Cash. The meaning of an `extension_type` value is the pair `(chain_id, extension_type)`, not the 16-bit value alone:
+
+1. On a connection bound to the Bitcoin Cash chain, `extension_type` values in `0x4000` to `0x7FFF` mean what this proposal or a later Bitcoin Cash CHIP assigns. The same value on another chain means what that chain assigns, or nothing.
+2. `chain_id` changes at every fork and is not the genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share. This proposal uses the hash of block `478,559`, the first Bitcoin Cash block.
+3. A Bitcoin Cash implementation must not give a value in that range a meaning other than the one this proposal or a later Bitcoin Cash CHIP assigns, and must not assume that a value assigned on another chain carries its Bitcoin Cash meaning.
+4. The chain of a connection is established by its endpoint. A server that serves several chains should use a separate endpoint for each. An implementation that cannot establish the chain of a connection must not grant or request these ids on it.
+5. Frames are not translated between chains. A proxy that fronts several chains forwards bytes and must not rewrite extension ids.
+6. If core Stratum V2 allocates global ids for these extensions, the ids of this proposal stay valid as aliases ([Handshake Rules](#handshake-rules) rule 7).
+
+Worked examples for other chains are in [Use of a Bitcoin Cash Extension Namespace](rationale.md#use-of-a-bitcoin-cash-extension-namespace).
+
 #### Handshake Rules
 
 1. Every Bitcoin Cash Stratum V2 server (Template Distribution, Job Declaration and Mining) must implement `0x0001`.
@@ -284,7 +299,7 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 3. A client should wait `clamp(2 * setup_rtt, 250 ms, 10 s)` for that reply.
 4. A server that receives `RequestExtensions` before `SetupConnection.Success` completes must close the connection.
 5. A peer that receives a frame of extension `0x4C54` (wire `0x4C54` or `0xCC54`), `0x5052` or `0x4D4D` (wire `0x4D4D` or `0xCD4D`) on a connection where that extension was not granted in `RequestExtensions.Success` must close the connection.
-6. An implementation must enable `0x4C54`, `0x5052` and `0x4D4D` only on Bitcoin Cash endpoints. A multi-coin server must not grant them on a connection that serves another chain, and a multi-coin client must not request them there.
+6. An implementation must enable `0x4C54`, `0x5052` and `0x4D4D` only on connections bound to the Bitcoin Cash chain ([Extension Namespace](#extension-namespace)). A multi-coin server must not grant them on a connection that serves another chain, and a multi-coin client must not request them there. An implementation that cannot establish the chain of a connection must not grant or request them on it.
 7. If the core Stratum V2 project allocates ids for these extensions, the ids of this proposal stay valid as aliases during a transition. A client may request both ids of one extension in one `RequestExtensions`. The server grants at most one id of each pair, the allocated id when it supports it, and that connection uses only the granted id. Messages, payload layouts and rules are the same under either id.
 
 #### Strict Bitcoin Cash Mode
@@ -863,7 +878,7 @@ This specification builds on the following work:
 
 ## Changelog
 
-- **v0.0.1 (unpublished draft)**: Initial draft.
+- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules and the deviation from the experimental id rule.
 
 ## Copyright
 

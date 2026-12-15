@@ -39,6 +39,7 @@ Any implementation claiming compliance with CHIP-2026-12 must pass every row app
 | `NEG-05` | Client or server sends any `0x4C54`, `0x5052`, or `0x4D4D` frame without prior grant in `RequestExtensions.Success` | Peer closes the connection |
 | `NEG-06` | Multi-coin server receives `RequestExtensions` for `0x4C54`, `0x5052` or `0x4D4D` on an endpoint that serves another chain | Server does not grant them and lists them in `unsupported_extensions` |
 | `NEG-07` | After core allocation: client requests both the allocated id and the id of this proposal for one extension | Server grants at most one id of the pair, the allocated id when supported; frames under the other id close the connection |
+| `NEG-08` | Client requests `0x4C54`, `0x5052` or `0x4D4D` on a connection whose chain the server cannot establish, or a server grants them on such a connection | Server does not grant them and lists them in `unsupported_extensions`; the client must not treat the ids as Bitcoin Cash scoped on that connection |
 
 ### 2. Job Declaration Large Templates (`0x4C54` `0x01`, `0x02`)
 

@@ -7,6 +7,7 @@ This document explains the design decisions of [CHIP-2026-12 Stratum V2 for Bitc
 <summary><strong>Table of Contents</strong></summary>
 
 - [Use of Core Stratum V2 Framing and Negotiated Extensions](#use-of-core-stratum-v2-framing-and-negotiated-extensions)
+- [Use of a Bitcoin Cash Extension Namespace](#use-of-a-bitcoin-cash-extension-namespace)
 - [Use of Mandatory Replies to Extension Requests](#use-of-mandatory-replies-to-extension-requests)
 - [Use of Strict Bitcoin Cash Mode by Default](#use-of-strict-bitcoin-cash-mode-by-default)
 - [Use of One Extension for Large Templates and Large Coinbases](#use-of-one-extension-for-large-templates-and-large-coinbases)
@@ -29,11 +30,48 @@ This document explains the design decisions of [CHIP-2026-12 Stratum V2 for Bitc
 
 This proposal keeps the 6-byte frame header, the Noise transport, the Mining Protocol channels (`OpenStandardMiningChannel`, `NewMiningJob`, `SubmitSharesStandard`) and the core Job Declaration and Template Distribution message numbers unchanged. Bitcoin Cash behaviour comes from base rules and from extensions negotiated with `0x0001`. Multi-coin pools and the SRI crates (`framing_sv2`, `template_distribution_sv2`, `job_declaration_sv2`, `mining_sv2`) can then serve Bitcoin Cash without forking their codecs.
 
-The identifiers `0x4C54`, `0x5052` and `0x4D4D` lie in the range `0x4000` to `0x7FFF`. [Core Stratum V2 section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps ids in that range out of production equipment unless the core project allocates them. A request to add a direct-payout extension to the core repository ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249)) was closed on 2026-11-04, with the statement that the repository "specifies Stratum V2 for Bitcoin" and that "an extension with no Bitcoin adopter" is out of scope. None of the three extensions has a Bitcoin adopter, so the core project does not allocate ids for them, and this proposal assigns them for Bitcoin Cash. They can not collide on Bitcoin Cash mainnet: section 3.4 keeps experimental Bitcoin extensions out of production equipment, and `0x0001` enables an extension only when both peers request it. Bitcoin Cash implementations also enable them only on Bitcoin Cash endpoints. Allocated ids are requested through the email route that section 3.4 names. If they are allocated, the current ids stay valid as aliases during a transition ([Handshake Rules](README.md#handshake-rules)).
+The identifiers `0x4C54`, `0x5052` and `0x4D4D` lie in the range `0x4000` to `0x7FFF`, which core Stratum V2 keeps for experimental extensions. [Use of a Bitcoin Cash Extension Namespace](#use-of-a-bitcoin-cash-extension-namespace) covers the namespace, the position of the upstream project and the reference implementation, and worked examples for other chains.
 
 A multi-coin pool that already runs Stratum V2 for Bitcoin enables `0x0001` and `0x4C54` on its Bitcoin Cash endpoints, in Strict Bitcoin Cash Mode or, while it moves over, in Compatibility Mode. It adds `0x5052` and `0x4D4D` only if it pays miners in the coinbase or merge-mines CashTokens.
 
 On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and coinbase fields of at most 65,535 bytes, the traffic is byte-for-byte core Stratum V2. This is what lets Compatibility Mode serve core clients below those limits.
+
+## Use of a Bitcoin Cash Extension Namespace
+
+[Core Stratum V2 section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps ids in the range `0x4000` to `0x7FFF` out of production equipment unless the core project allocates them. The core project does not allocate ids for Bitcoin Cash. Its repository "specifies Stratum V2 for Bitcoin", and it closed a direct-payout extension as out of scope because no Bitcoin deployment wanted it ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), 2026-11-04). The maintainers have since stated that other chains should use an extension namespace of their own instead of sharing the one Bitcoin uses (2026-12-15), and that the Bitcoin specification will carry every Bitcoin-only extension, present and future.
+
+The proposal therefore keys the meaning of an `extension_type` value on a pair, `(chain_id, extension_type)`, and defines the Bitcoin Cash namespace inside the range ([Extension Namespace](README.md#extension-namespace)). `chain_id` must change at every fork. The genesis block hash does not work, because Bitcoin, Bitcoin Cash, BSV and eCash share it. The hash of the first block that only the chain has does work, because a fork produces a block that no other chain has.
+
+### Examples
+
+The chain id below is the hash of that block on that chain, not the block height.
+
+| Chain | Chain id | Range it may define | Result |
+|---|---|---|---|
+| Bitcoin | block `0` | `0x4000` to `0x7FFF` for experiments, allocated ids for production | Bitcoin Cash never grants a Bitcoin Cash id on a Bitcoin connection |
+| Bitcoin Cash | block `478,559` | `0x4000` to `0x7FFF` | `0x4C54`, `0x5052` and `0x4D4D` as defined by this proposal |
+| BSV | block `556,766` | `0x4000` to `0x7FFF` | It may give `0x4C54` a different meaning; no collision with Bitcoin Cash |
+| eCash | block `661,648` | `0x4000` to `0x7FFF` | Same; a pool serving both chains grants each endpoint its own list |
+| DigiByte | block `0` | `0x4000` to `0x7FFF` | Independent chain with its own genesis; SHA256d is one of its five algorithms, so it shares hardware but not history |
+
+A worked deployment: a pool serves Bitcoin on port `3333`, Bitcoin Cash on `3334` and eCash on `3335`, each with its own grant list. A client on `3334` requests `0x4C54` and receives the Bitcoin Cash meaning. A client on `3335` requests `0x4C54` and receives what eCash assigns, or nothing. Frames never cross endpoints. If a server ever granted a Bitcoin Cash id on the eCash endpoint, the client checks `prev_hash` against its own chain before it mines.
+
+### What another chain needs to do
+
+1. Choose `chain_id` as the hash of the first block after its last fork, or the genesis hash if it never forked.
+2. Assign the ids it needs inside `0x4000` to `0x7FFF` and publish what each one means.
+3. Bind the ids to its own endpoints, and refuse them on a connection whose chain it cannot establish.
+4. Answer `0x0001`, and never rewrite extension ids in a proxy.
+
+### Relationship to upstream and the reference implementation
+
+Upstream is the Stratum V2 specification and its reference implementation, the SRI libraries (`stratum-mining/stratum`). The specification owns the frame header, Noise, the core messages and the Bitcoin-only extensions. This proposal keeps all of them unchanged: it adds no core message and no TLV field to a core message, and it uses ids only in the range the specification sets aside for non-production experiments.
+
+The SRI libraries are codecs, not a registry. They parse and emit frames by `extension_type` and do not consult an allocation list at runtime, so a Bitcoin Cash deployment can carry these ids through SRI-based code without forking the crates. What the deployment must do is configuration: grant the ids on Bitcoin Cash endpoints, refuse them elsewhere, and answer `0x0001`. The specification rule for an unknown extension is to discard it, which is why [Use of Mandatory Replies to Extension Requests](#use-of-mandatory-replies-to-extension-requests) requires an answer instead of a silent drop.
+
+### The deviation
+
+Section 3.4 says ids in the experimental range must not be in production equipment. This proposal departs from that sentence deliberately. The core project declined a non-Bitcoin extension, its specification stays Bitcoin-only, and the namespace is what remains. The deviation is bounded: the ids are chain-bound, enabled only through `0x0001`, refused when the chain is unknown, and replaced by aliases if an allocation ever arrives ([Handshake Rules](README.md#handshake-rules) rule 7).
 
 ## Use of Mandatory Replies to Extension Requests
 
