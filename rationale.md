@@ -56,9 +56,29 @@ The chain id below is the hash of that block on that chain, not the block height
 
 A worked deployment: a pool serves Bitcoin on port `3333`, Bitcoin Cash on `3334` and eCash on `3335`, each with its own grant list. A client on `3334` requests `0x4C54` and receives the Bitcoin Cash meaning. A client on `3335` requests `0x4C54` and receives what eCash assigns, or nothing. Frames never cross endpoints. If a server ever granted a Bitcoin Cash id on the eCash endpoint, the client checks `prev_hash` against its own chain before it mines.
 
+### Why the chain id is a block hash
+
+An integer would need an authority: a registry that decides who owns which value, a queue, and a rule for disputes. No such authority exists for Stratum V2. Its specification is Bitcoin-only, its maintainers have told other chains to keep a namespace of their own, and the address it gives for extension ids, `extensions@stratumprotocol.org`, resolves only to GitHub Pages and accepts no mail. A block hash needs none of that. Any chain computes its own value from a block it already has, and no one can be refused one.
+
+| Identifier | Size | Assigned by | Problem |
+|---|---|---|---|
+| Integer | 1 to 2 bytes | a registry | needs an authority, a queue and dispute rules, and can be squatted |
+| Name string | variable | convention | spelling, case and aliases, and every chain claims the short names |
+| Network magic | 4 bytes | each implementation | Bitcoin Cash and BSV inherited the same value |
+| SLIP-44 coin type | 4 bytes | a registry | a fork reuses the parent value, and the registry is not ours |
+| Block hash | 32 bytes | nobody | none, and it is already public and verifiable |
+
+The size costs nothing at runtime. The chain id is not in the frame header and not in any message, so 32 bytes cost what 1 byte would. It appears in configuration, in logs, in documentation and in the optional `prev_hash` check. Implementations should hardcode the Bitcoin Cash value, accept a short alias such as `bch` in configuration, and compare all 32 bytes.
+
+### Test networks, resets and shared history
+
+A testnet derives its chain id the same way, and the rules that would cost an allocator a dispute cost a hash nothing. A fork point is a block that both chains have, so its hash names the parent, not the child; the id is the first block only the child has. A reset produces a new chain, hence a new id, and the previous id retires with the chain it named.
+
+This is why an implementation must not compile a table of chain ids keyed by network name. Every testnet creation and every reset would then be a release of every dependency that carries the table. Mainnet may be a compiled default because it does not reset. Everything else comes from configuration or from the endpoint. Where two chains share an id anyway, as every regtest and every snapshot clone does, the endpoint binding of [Extension Namespace](README.md#extension-namespace) rule 4 separates them, and the id check is a local mode rather than an identity.
+
 ### What another chain needs to do
 
-1. Choose `chain_id` as the hash of the first block after its last fork, or the genesis hash if it never forked.
+1. Choose `chain_id` as the hash of the first block that only it has, the first block after its last fork, or the genesis hash if it never forked.
 2. Assign the ids it needs inside `0x4000` to `0x7FFF` and publish what each one means.
 3. Bind the ids to its own endpoints, and refuse them on a connection whose chain it cannot establish.
 4. Answer `0x0001`, and never rewrite extension ids in a proxy.
