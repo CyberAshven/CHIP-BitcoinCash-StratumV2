@@ -6,7 +6,7 @@
         Maintainer: CyberAshven
         Status: Draft
         Initial Publication Date: Not yet published
-        Latest Revision Date: 2026-12-15
+        Latest Revision Date: 2026-12-16
         Version: 0.0.1
 
 <details>
@@ -849,9 +849,9 @@ The [`conformance/`](conformance/README.md) and [`covenant/`](covenant/README.md
 
 ## Implementations
 
-Status as of 2026-12-14. The CHIP maintainer maintains BitcoinCash-p2poolv2 and Pickaxe and wrote the Knuth Stratum V2 pull requests.
+Status as of 2026-12-16. The CHIP maintainer maintains BitcoinCash-p2poolv2 and Pickaxe and wrote the Knuth Stratum V2 pull requests. Message numbers below are what each repository implements, not the messages a role may use.
 
-- [BitcoinCash-p2poolv2](https://github.com/CyberAshven/BitcoinCash-p2poolv2): P2Pool node acting as Job Declaration Server (Coinbase-Only by default, and Full-Template) and Template Distribution client. It implements Coinbase-Only by default, `0x0001`, `0x0002`, `0x4C54` `0x01` to `0x04`, `0x5052` `0x00` to `0x06`, `0x4D4D` and the covenant payout tree (`F = 500`); `0x4C54` `0x05` to `0x0A` and `0x5052` `0x07` are not implemented yet. Coinbase-Only Job Declaration is in the [v0.0.1-alpha pre-release](https://github.com/CyberAshven/BitcoinCash-p2poolv2/releases/tag/v0.0.1-alpha).
+- [BitcoinCash-p2poolv2](https://github.com/CyberAshven/BitcoinCash-p2poolv2): P2Pool node acting as Job Declaration Server (Coinbase-Only by default, and Full-Template) and Template Distribution client. The current tree serves Stratum V2 only. It implements Coinbase-Only by default, `0x0001`, `0x0002`, `0x4C54` `0x01` to `0x04`, `0x5052` `0x00` to `0x06`, `0x4D4D` and the covenant payout tree (`F = 500`). It does not implement `0x4C54` `0x05` to `0x0A` or `0x5052` `0x07`. Coinbase-Only Job Declaration is in the [v0.0.1-alpha pre-release](https://github.com/CyberAshven/BitcoinCash-p2poolv2/releases/tag/v0.0.1-alpha).
   - Reference documentation: [`docs/bch-job-declaration.md`](https://github.com/CyberAshven/BitcoinCash-p2poolv2/blob/main/docs/bch-job-declaration.md).
   - [Coinbase-Only rules and open-access rationale](https://github.com/CyberAshven/BitcoinCash-p2poolv2/blob/main/docs/bch-job-declaration.md#coinbase-only).
   - [Configuration keys such as `sv2_coinbase_only`](https://github.com/CyberAshven/BitcoinCash-p2poolv2/blob/main/docs/bch-job-declaration.md#running-it).
@@ -864,7 +864,7 @@ Status as of 2026-12-14. The CHIP maintainer maintains BitcoinCash-p2poolv2 and 
   - Under review: Noise ([#807](https://github.com/k-nuth/kth/pull/807)); local Mining Server ([#817](https://github.com/k-nuth/kth/pull/817)); built-in Job Declaration Client with Coinbase-Only default, Full-Template and solo fallback ([#832](https://github.com/k-nuth/kth/pull/832)); failover between upstreams ([#833](https://github.com/k-nuth/kth/pull/833)); Tor and I2P upstreams ([#993](https://github.com/k-nuth/kth/pull/993), [#1005](https://github.com/k-nuth/kth/pull/1005)); `0x5052` `0x00` to `0x03` ([#834](https://github.com/k-nuth/kth/pull/834)); `0x4C54` `0x01` to `0x04` ([#835](https://github.com/k-nuth/kth/pull/835), [#879](https://github.com/k-nuth/kth/pull/879)); `0x0002` ([#881](https://github.com/k-nuth/kth/pull/881)); empty-template-first tip changes ([#1184](https://github.com/k-nuth/kth/pull/1184)); `0x4D4D` ([#1186](https://github.com/k-nuth/kth/pull/1186)).
   - Node API: JSON-RPC `getblocktemplate` on `master`; mining over gRPC and Cap'n Proto under review in [#1181](https://github.com/k-nuth/kth/pull/1181) and [#1183](https://github.com/k-nuth/kth/pull/1183).
   - Not implemented yet: `0x4C54` `0x05` to `0x0A`, `0x5052` `0x07`, and raising the 1 MiB receive and page cap to the full `U24` payload.
-- [Pickaxe](https://github.com/CyberAshven/pickaxe-miner): miner, Job Declaration Client and merge-mining. It originated the `CTMM` and `CTMD` v2 and `0x4D4D` disclosure format, merged in [PR #70](https://github.com/CyberAshven/pickaxe-miner/pull/70). It reads node work over the Node API (JSON-RPC, bchd gRPC, Knuth gRPC or Cap'n Proto); `0x4C54` is not implemented yet.
+- [Pickaxe](https://github.com/CyberAshven/pickaxe-miner): miner, Job Declaration client and server, Template Distribution client and server, and merge-mining. It originated the `CTMM` and `CTMD` v2 and `0x4D4D` disclosure format, merged in [PR #70](https://github.com/CyberAshven/pickaxe-miner/pull/70). It implements `0x0001`, `0x0002`, `0x5052` `0x00` to `0x03`, and `0x4C54` `0x01` to `0x04` (Job Declaration `0x01` and `0x02`, Template Distribution `0x03` and `0x04`). It does not implement `0x4C54` `0x05` to `0x0A` or `0x5052` `0x04` to `0x07`. It reads node work over the Node API (JSON-RPC, bchd gRPC, Knuth gRPC or Cap'n Proto).
 - [Mujina](https://github.com/256foundation/mujina): ASIC mining firmware (Stratum V1) that reaches Stratum V2 pools through a Translator Proxy. The open pull request [`256foundation/mujina#155`](https://github.com/256foundation/mujina/pull/155), under review, raises its pool message cap to 2 MiB so that `mining.notify` can carry a 1,000,000-byte coinbase.
 
 ## Stakeholders
@@ -888,7 +888,7 @@ This specification builds on the following work:
 
 ## Changelog
 
-- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, and the deviation from the experimental id rule.
+- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, and the deviation from the experimental id rule. The 2026-12-16 revision corrects the implementation record: Pickaxe implements `0x4C54` `0x01` to `0x04`, and the current P2Poolv2 tree serves Stratum V2 only.
 
 ## Copyright
 
