@@ -898,7 +898,7 @@ No implementation sends or receives `0x4C54` `0x08` or `0x09` yet, and no pool r
 ## Feedback & Reviews
 
 - [CHIP repository issues](https://github.com/CyberAshven/CHIP-BitcoinCash-StratumV2/issues)
-- Bitcoin Cash Research thread: not yet published
+- [Bitcoin Cash Research thread](https://bitcoincashresearch.org/t/chip-2026-12-stratum-v2-for-bitcoin-cash/2837)
 
 ## Acknowledgements
 
