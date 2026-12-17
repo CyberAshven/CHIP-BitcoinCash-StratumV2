@@ -10,7 +10,7 @@ This file records which chain uses which `extension_type` values, and which chai
 
 | Chain | `chain_id` | Record |
 |---|---|---|
-| Bitcoin Cash | hash of block `478,559` | Defined by [CHIP-2026-12](README.md); ids below |
+| Bitcoin Cash | `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec` | Defined by [CHIP-2026-12](README.md); hash of block `478,559`; ids below |
 
 Chains used as examples in the rationale, and not recorded here as claims: Bitcoin (block `0`), BSV (block `556,767`), eCash (block `661,648`), DigiByte (block `0`). Each may publish a row of its own.
 
@@ -23,13 +23,11 @@ A Bitcoin Cash extension is identified by the pair, never by the number alone. T
 | Chain | `chain_id` | `extension_type` | Meaning |
 |---|---|---|---|
 | Bitcoin Cash | `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec` | `0x4C54` | Large Templates and Large Coinbases |
-| Bitcoin Cash | same | `0x5052` | Requested Payout Outputs |
-| Bitcoin Cash | same | `0x4D4D` | CashTokens Merge-Mining Disclosure |
 | Bitcoin | `000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f` | `0x4C54` | Not assigned |
 | BSV | hash of block `556,767` | `0x4C54` | Whatever BSV assigns |
 | eCash | `000000000000000004284c9d8b2c8ff731efeaec6be50729bdc9bd07f910757d` | `0x4C54` | Whatever eCash assigns |
 
-A short form for logs and configuration: `bch:4c54`, `bch:5052`, `bch:4d4d`. Each one stands for the pair of the Bitcoin Cash chain id and the number.
+A short form for logs and configuration: `bch:4c54`, `bch:5052`, `bch:4d4d`. Each one stands for the pair of the Bitcoin Cash chain id and the number. The other two Bitcoin Cash ids share the same chain id and are listed under [Bitcoin Cash extension ids](#bitcoin-cash-extension-ids).
 
 The chain id does not travel in every frame. A frame carries only `extension_type`, and the endpoint supplies the chain. Message `0x01` of `0x4C54` starts with the bytes `54 4c 01` on every chain. On a Bitcoin Cash endpoint those bytes are `DeclareMiningJob.Transactions`; on another endpoint they are whatever that chain assigned, or an unknown extension that the peer discards.
 
