@@ -5,7 +5,7 @@
         Layer: Applications
         Maintainer: CyberAshven
         Status: Draft
-        Initial Publication Date: Not yet published
+        Initial Publication Date: 2026-12-17
         Latest Revision Date: 2026-12-17
         Version: 0.0.1
 
@@ -912,7 +912,7 @@ This specification builds on the following work:
 
 ## Changelog
 
-- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, and the deviation from the experimental id rule. The 2026-12-17 revision takes the bounds that Faster Blocks changes (the per-block size floor, the future-time limit and coinbase maturity) from the active consensus rules. It requires every chunk except the last to carry at least 65,535 bytes and uses 65,535 in both count caps, sets the full `U24` payload as the only frame limit for `0x02` replies, and moves the Full-Template retry after a Coinbase-Only refusal to a new connection. It defines the error codes that core Stratum V2 no longer lists, follows the printable ASCII rule for `STR0_255`, cites sv2-spec PR #250 for the namespace, corrects the BSV chain id to block `556,767`, and records each implementation by pull request.
+- **v0.0.1 (2026-12-17)**: First published version. It defines the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, the deviation from the experimental id rule, and the extensions `0x4C54`, `0x5052` and `0x4D4D`. It takes the bounds that Faster Blocks changes (the per-block size floor, the future-time limit and coinbase maturity) from the active consensus rules, and records each implementation by pull request.
 
 ## Copyright
 
