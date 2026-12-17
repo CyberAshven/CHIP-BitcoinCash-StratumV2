@@ -81,16 +81,19 @@ Any implementation claiming compliance with CHIP-2026-12 must pass every row app
 | `CB-06` | `0x5052` request when outputs `> 65,535` B without `0x4C54` negotiated | Server returns `RequestPayoutOutputs.Error` with `payout-outputs-too-large` (no `0x5052 0x07` sent) |
 | `CB-07` | `0x5052` request when outputs `> 65,535` B with `0x4C54` negotiated | Server emits `0x5052 0x07` chunk(s) then `0x5052 0x01` (`RequestPayoutOutputs.Success`) matching byte for byte |
 | `CB-08` | `0x08` `SubmitSolution.CoinbaseTx` (`65,535` B -> 0 chunks; `65,536` B -> 1 chunk; `max_coinbase_size` accepted; `max_coinbase_size + 1` closes the connection; >16 MiB multi-chunk reassembly) | Template Provider reassembles `0x08` chunks + `SubmitSolution.coinbase_tx` byte for byte and rejects oversized or >4 pending `template_id` buffers |
-| `CB-09` | `0x0A` `AllocateMiningJobToken.CoinbaseOutputs` (`65,535` B -> 0 chunks; `65,536` B -> 1 chunk; allowed on Full-Template and Coinbase-Only Job Declaration with `0x4C54`) | Client reassembles `0x0A` chunks + `AllocateMiningJobToken.Success.coinbase_outputs`; closes the connection on overflow or >8 open `request_id` buffers |
-| `CB-10` | Zero-length chunk on `0x05`, `0x06`, `0x07`, `0x08`, `0x0A`, or `0x5052` `0x07`; per-request chunk count at the cap `max(16, ceil(max_coinbase_size / 65536) + 1)` vs `+1` | A sequence at the chunk-count cap accepted; any zero-length chunk or `cap + 1` chunk flood closes the connection |
+| `CB-09` | `0x0A` `AllocateMiningJobToken.CoinbaseOutputs` (`65,535` B -> 0 chunks; `65,536` B -> 1 chunk; allowed on Full-Template and Coinbase-Only Job Declaration with `0x4C54`) | Client reassembles `0x0A` chunks + `AllocateMiningJobToken.Success.coinbase_tx_outputs`; closes the connection on overflow or >8 open `request_id` buffers |
+| `CB-10` | Zero-length chunk on `0x05`, `0x06`, `0x07`, `0x08`, `0x0A`, or `0x5052` `0x07`; per-request chunk count at the cap `max(16, ceil(max_coinbase_size / 65535) + 1)` vs `+1` | A sequence at the chunk-count cap accepted; any zero-length chunk or `cap + 1` chunk flood closes the connection |
+| `CB-11` | Sender chunk sizes for coinbases of `65,536` B, `1,000,000` B and `17,000,000` B | Every chunk except the last carries at least `65,535` B, and the chunk count stays within the CB-10 cap |
 
 ### 5. Base Bitcoin Cash Rules, `0x5052`, and `0x4D4D`
 
 | Test ID | Scenario | Expected Behaviour |
 |---|---|---|
 | `BCH-01` | Declared coinbase includes BIP141 witness commitment (`6a 24 aa 21 a9 ed ...`) | Rejected by Bitcoin Cash server / validator |
-| `BCH-02` | `ntime` rolled below `Median Time Past + 1` or above future limit | Share rejected |
+| `BCH-02` | `ntime` rolled below `Median Time Past + 1` or above the active `future_time_limit`, tested at `node_time + 7200` before Faster Blocks activates and at `node_time + 720` after it (`+/-1` second each) | Share rejected past the bound, accepted at it |
 | `BCH-03` | Full `U24` (`16,777,215` B) payload acceptance on `0x4C54` connection and `merkle_path` depth `>= 32` | Full `U24` frames and 32-branch `merkle_path` accepted without private cap disconnects |
+| `BCH-04` | `STR0_255` field (`operator_name`, `node_subversion`, an error code) holding byte `0x20` or `0x7E`, and holding `0x1F` or `0x7F` | Bytes `0x20` to `0x7E` accepted; any other byte is a protocol error |
+| `BCH-05` | Covenant payout tree unroll broadcast at `coinbase_maturity - 1` and at `coinbase_maturity` (`100` blocks before Faster Blocks activates; `60,000` ticks, `1,000` blocks, after it) | Not broadcast before maturity; broadcast at it |
 | `P2-01` | `VerifyPayoutOutputs` against second node with `0x5052` (`EXACT_OUTPUTS`) | Byte-for-byte identical outputs and `coinbase_prefix`; anchor >100 deep returns `unknown-anchor`; >4/s returns `verify-rate-limited` |
 | `P2-02` | Payee set at the coinbase budget `P` vs one byte over `P`, on a share without tokens and on a token share with `C = 3,072` bytes, and a payee set at `P + 44` | Every payee in the coinbase with no tree output when the set fits in `P`; overflow moves the largest payees to the tree with a 44-byte P2SH32 root, no payee dropped, split or left in custody; when every payee fits in `P + 44` the tree output is omitted |
 | `P2-03` | Node covenant template against [`covenant/tree_node.cashasm`](../covenant/tree_node.cashasm) and [`covenant/vectors.json`](../covenant/vectors.json) (`python3 covenant/verify_vectors.py`) | Every vector reproduces the exact redeem script, P2SH32 script hash, locking output, unlocking script and transaction bytes; the root accepts all three fee-rate variants and rejects altered outputs, moved satoshis, extra outputs, tokens, wrong version, lock time, sequence, filler or value |
@@ -100,7 +103,7 @@ Any implementation claiming compliance with CHIP-2026-12 must pass every row app
 
 | Test ID | Scenario | Expected Behaviour |
 |---|---|---|
-| `CO-01` | Pool with Coinbase-Only disabled receives `SetupConnection` with `DECLARE_TX_DATA` clear | Server replies `SetupConnection.Error` with `error_code = "unsupported-feature-flags"` and `flags = 0x00000001` (`DECLARE_TX_DATA`), allowing client retry in Full-Template mode |
+| `CO-01` | Pool with Coinbase-Only disabled receives `SetupConnection` with `DECLARE_TX_DATA` clear | Server replies `SetupConnection.Error` with `error_code = "unsupported-feature-flags"` and `flags = 0x00000001` (`DECLARE_TX_DATA`), then closes the connection; the client retries in Full-Template mode on a new connection and sends no second `SetupConnection` on the refused one |
 | `CO-02` | Coinbase-Only connection (`DECLARE_TX_DATA` clear) sends `0x4C54` `0x01`, `0x02`, or `0x05` (even when `0x4C54` was granted for `0x0A`/`0x5052 0x07`) | Server closes the connection |
 | `CO-03` | Coinbase-Only `SetCustomMiningJob` installs private template with `merkle_path` depth `32` and `0x4C54` `0x06` (`0xCC54`) outputs `> 65,535` B without `DeclareMiningJob` | Job installed (`SetCustomMiningJob.Success`) |
 | `CO-04` | Coinbase-Only `SetCustomMiningJob` carries a non-empty `CTMM` root in coinbase output 0 | Job rejected (`SetCustomMiningJob.Error`; merge-mining forbidden without `DeclareMiningJob.excess_data` `CTMD` v2) |

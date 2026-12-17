@@ -12,7 +12,7 @@ This file records which chain uses which `extension_type` values, and which chai
 |---|---|---|
 | Bitcoin Cash | hash of block `478,559` | Defined by [CHIP-2026-12](README.md); ids below |
 
-Chains used as examples in the rationale, and not recorded here as claims: Bitcoin (block `0`), BSV (block `556,766`), eCash (block `661,648`), DigiByte (block `0`). Each may publish a row of its own.
+Chains used as examples in the rationale, and not recorded here as claims: Bitcoin (block `0`), BSV (block `556,767`), eCash (block `661,648`), DigiByte (block `0`). Each may publish a row of its own.
 
 ## The key in practice
 
@@ -26,7 +26,7 @@ A Bitcoin Cash extension is identified by the pair, never by the number alone. T
 | Bitcoin Cash | same | `0x5052` | Requested Payout Outputs |
 | Bitcoin Cash | same | `0x4D4D` | CashTokens Merge-Mining Disclosure |
 | Bitcoin | `000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f` | `0x4C54` | Not assigned |
-| BSV | hash of block `556,766` | `0x4C54` | Whatever BSV assigns |
+| BSV | hash of block `556,767` | `0x4C54` | Whatever BSV assigns |
 | eCash | `000000000000000004284c9d8b2c8ff731efeaec6be50729bdc9bd07f910757d` | `0x4C54` | Whatever eCash assigns |
 
 A short form for logs and configuration: `bch:4c54`, `bch:5052`, `bch:4d4d`. Each one stands for the pair of the Bitcoin Cash chain id and the number.

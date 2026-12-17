@@ -60,7 +60,7 @@ Verdict: rejected, because it would cap direct payouts at about one fifteenth of
 
 Adopting `0x0003` for P2Pool would need four incompatible share-chain rule changes, and it still could not express the root of the covenant payout tree. [Use of a Separate Payout Extension (0x5052)](rationale.md#use-of-a-separate-payout-extension-0x5052) compares the two.
 
-Verdict: rejected, because it would force custodial payout rules onto a non-custodial share chain.
+Verdict: rejected, because it would route part of every payout to an operator-controlled output on a share chain that has no operator.
 
 ## U128 Value Fields Now
 

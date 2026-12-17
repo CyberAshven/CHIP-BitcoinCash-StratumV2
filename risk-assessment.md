@@ -31,7 +31,7 @@ This document lists the risks of [CHIP-2026-12 Stratum V2 for Bitcoin Cash](READ
 A peer can try to exhaust another with declared transaction lists, chunks or buffers. The specification bounds each of them:
 
 - Declared transactions per job are capped at `floor(size_limit / min_tx_size)`, and declared-transaction memory across all Job Declaration connections of a node at `max(2 * size_limit, 64 MiB)` ([0x01](README.md#0x01-declareminingjobtransactions)).
-- Open chunk sequences are capped at 8 per connection, and `0x08` sequences at 4 per Template Distribution connection. Empty pages and chunks close the connection, page and chunk counts per sequence are capped, and rebuilt coinbases are checked against `max_coinbase_size` before allocation ([Chunking Rules](README.md#chunking-rules)).
+- Open chunk sequences are capped at 8 per connection for each chunk message (`0x01` and `0x05` counted together), and `0x08` sequences at 4 per Template Distribution connection. A `0x07` sequence is dropped when a new tip or job replaces it. Empty pages and chunks close the connection, page and chunk counts per sequence are capped, and rebuilt coinbases are checked against `max_coinbase_size` before allocation ([Chunking Rules](README.md#chunking-rules)).
 - `TemplateLimits` values are checked for consistency before use ([0x09](README.md#0x09-templatelimits)).
 - Peers with `0x4C54` accept full `U24` payloads and `merkle_path` depths of at least 32, so a compliant large block does not trip a private buffer cap ([Frame Size and Merkle Path Depth](README.md#frame-size-and-merkle-path-depth)).
 
@@ -77,7 +77,7 @@ Multi-coin pools share codecs with Bitcoin. All Bitcoin Cash changes are additiv
 
 ### Consensus Changes Beyond the Wire Limits
 
-If a future upgrade raised `max_tx_size` above what one `U24` frame carries, or added monetary units finer than 10^-11 BCH, the current messages would not carry the result. [Scaling Limits and Upgrade Triggers](#scaling-limits-and-upgrade-triggers) lists the trigger for each limit, and the successor extension that would be negotiated through `0x0001` before such an upgrade activates.
+Faster Blocks ([CHIP-2025-03](https://gitlab.com/0353F40E/fablous)) needs no wire change: it changes the per-block size limit, the future-time limit and coinbase maturity, and implementations that take these from the active rules ([Dynamic Consensus Bounds](README.md#dynamic-consensus-bounds)) follow it. If a future upgrade raised `max_tx_size` above what one `U24` frame carries, or added monetary units finer than 10^-11 BCH, the current messages would not carry the result. [Scaling Limits and Upgrade Triggers](#scaling-limits-and-upgrade-triggers) lists the trigger for each limit, and the successor extension that would be negotiated through `0x0001` before such an upgrade activates.
 
 ## Upgrade Costs
 

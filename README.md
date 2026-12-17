@@ -6,7 +6,7 @@
         Maintainer: CyberAshven
         Status: Draft
         Initial Publication Date: Not yet published
-        Latest Revision Date: 2026-12-16
+        Latest Revision Date: 2026-12-17
         Version: 0.0.1
 
 <details>
@@ -59,7 +59,7 @@ Bitcoin Cash consensus sets the largest block and coinbase a miner may produce. 
 
 One implementation can not change a message format alone. Both ends of a connection have to make the same change, or the connection fails. Firmware in the field is updated slowly, and some is never updated, so the rules have to exist before demand needs them. A fix made during a demand surge would need every node, pool, proxy and firmware to upgrade at once. Core Stratum V2 is maintained for Bitcoin. A direct-payout extension proposed there was closed without merge ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04), so the Bitcoin Cash rules need a reference of their own.
 
-The limits matter for two kinds of mining: miners who choose their own transactions through Job Declaration, and pools that pay miners directly in the coinbase. Without shared rules, both stay capped at Bitcoin sizes on Bitcoin Cash. A pool that builds its own templates and pays one output can use Standard Channels at any block size with no new code, and this proposal asks nothing of it.
+The limits matter for two kinds of mining: miners who choose their own transactions through Job Declaration, and pools that pay miners directly in the coinbase. Without shared rules, both stay capped at Bitcoin sizes on Bitcoin Cash. A pool that builds its own templates and pays one output can use Standard Channels at any block size with no new message format. It answers `0x0001`, a core Stratum V2 extension, and follows the [Base Bitcoin Cash Rules](#base-bitcoin-cash-rules); it needs none of the extensions defined here.
 
 This proposal changes no consensus rule and has no activation date. What it needs from the ecosystem is agreement on one written set of rules: extension ids, message types, field sizes and defaults that every implementation uses the same way. The CHIP process gives that agreement review by the affected groups ([Stakeholders](stakeholders.md)), one versioned reference, and test vectors that independent implementations check against. [CHIP-BCMR](https://github.com/bitjson/chip-bcmr) follows the same path for an application standard with no consensus change.
 
@@ -73,9 +73,11 @@ Each implementation can adopt the parts that match its role ([Roles and Node Set
 
 Core Stratum V2 ([`stratum-mining/sv2-spec`](https://github.com/stratum-mining/sv2-spec)) assumes Bitcoin consensus parameters and custodial pool layouts. On Bitcoin Cash, several of those assumptions fail in predictable ways.
 
-Block size is the first. Under ABLA ([CHIP-2023-04](https://gitlab.com/0353F40E/ebaa)), `size_limit` is at least 32,000,000 bytes and grows with demand. Core Stratum V2 has three limits below that. `DeclareMiningJob.wtxid_list` is a `SEQ0_64K`, so a declared block holds at most 65,535 transactions, which is 4,259,775 bytes at the 65-byte `min_tx_size`. `ProvideMissingTransactions` uses `U16` positions, so no transaction after index 65,535 can be requested. Every frame has a `U24` payload length (at most 16,777,215 bytes), yet `RequestTransactionData.Success` and `ProvideMissingTransactions.Success` carry a whole reply in one frame.
+Block size is the first. Under ABLA ([CHIP-2023-04](https://gitlab.com/0353F40E/ebaa)), `size_limit` is at least 32,000,000 bytes today and grows with demand. Core Stratum V2 has three limits below that. `DeclareMiningJob.wtxid_list` is a `SEQ0_64K`, so a declared block holds at most 65,535 transactions, which is 4,259,775 bytes at the 65-byte `min_tx_size`. `ProvideMissingTransactions` uses `U16` positions, so no transaction after index 65,535 can be requested. Every frame has a `U24` payload length (at most 16,777,215 bytes), yet `RequestTransactionData.Success` and `ProvideMissingTransactions.Success` carry a whole reply in one frame.
 
-Coinbase size is the second. Five core fields are `B0_64K` (at most 65,535 bytes): `NewExtendedMiningJob.coinbase_tx_suffix`, `DeclareMiningJob.coinbase_tx_suffix`, `SetCustomMiningJob.coinbase_tx_outputs`, `SubmitSolution.coinbase_tx` and `AllocateMiningJobToken.Success.coinbase_outputs`, and so is `coinbase_tx_outputs` of `RequestPayoutOutputs.Success`. In 65,535 bytes a direct-payout pool can pay about 1,900 P2PKH outputs (34 bytes each). Bitcoin Cash consensus allows coinbases up to `max_coinbase_size`, which is 1,000,000 bytes today, or about 29,400 P2PKH outputs. `SubmitSolution` also can not return a winning block with a larger coinbase to its Template Provider.
+From 2027-05-15, [CHIP-2025-03 Faster Blocks](https://gitlab.com/0353F40E/fablous) moves Bitcoin Cash to one-minute blocks and scales the per-block limit by the same factor. The floor becomes 3,200,000 bytes per block, below all three limits, and ABLA raises the limit with demand as before. The transaction-count limit binds again once the per-block limit passes 4,259,775 bytes, about a third above that floor, so the rules have to be in place before that growth, not after it.
+
+Coinbase size is the second. Five core fields are `B0_64K` (at most 65,535 bytes): `NewExtendedMiningJob.coinbase_tx_suffix`, `DeclareMiningJob.coinbase_tx_suffix`, `SetCustomMiningJob.coinbase_tx_outputs`, `SubmitSolution.coinbase_tx` and `AllocateMiningJobToken.Success.coinbase_tx_outputs`. In 65,535 bytes a direct-payout pool can pay about 1,900 P2PKH outputs (34 bytes each). Bitcoin Cash consensus allows coinbases up to `max_coinbase_size`, which is 1,000,000 bytes today, or about 29,400 P2PKH outputs. `SubmitSolution` also can not return a winning block with a larger coinbase to its Template Provider.
 
 Transaction order and witness data are the third. CTOR orders transactions by txid, so adding or removing one transaction can change many merkle branches. Bitcoin Cash has no SegWit, no wtxid and no BIP141 witness commitment. Template code written for Bitcoin that adds a witness commitment, or updates the merkle tree incrementally, produces invalid Bitcoin Cash blocks.
 
@@ -87,7 +89,7 @@ Merge-mining is the sixth. Bitcoin Cash covenants can merge-mine CashTokens ([CH
 
 Untested code paths are the seventh. If large-template code runs only above 65,535 transactions or 65,535-byte coinbases, implementations can run for months without exercising it, and a demand surge then breaks declarations across a pool at once.
 
-Consensus limits on the wire are the eighth. `NewTemplate` does not carry `size_limit`, `max_tx_size`, `max_coinbase_size` or `min_tx_size`, so a pool without JSON-RPC can not follow ABLA. Some implementations also set private caps below `U24`, such as 1 MiB or 8 MiB payloads, 25,000-transaction caps or 15-hash `merkle_path` caps, and disconnect compliant peers on large blocks.
+Consensus limits on the wire are the eighth. `NewTemplate` does not carry `size_limit`, `max_tx_size`, `max_coinbase_size` or `min_tx_size`, so a pool without JSON-RPC can not follow ABLA. Faster Blocks divides the per-block limit by ten at its activation block, so a bound read once and kept is wrong after it. Some implementations also set private caps below `U24`, such as 1 MiB or 8 MiB payloads, 25,000-transaction caps or 15-hash `merkle_path` caps, and disconnect compliant peers on large blocks.
 
 Several groups of software meet on these connections: full nodes and Template Providers, pools, miners and their proxies, and mining firmware. If one pool or node defines its own framing or sidecar, every miner, pool and node that talks to it needs code for it, and the groups drift apart. One shared specification lets each group implement its part once and work with the others. [Stakeholders](stakeholders.md) lists the groups and what each one implements.
 
@@ -156,13 +158,15 @@ This section is normative. The words must, must not, should, should not and may 
 - **PPS**: Pay-Per-Share, a custodial scheme that pays for each share when it arrives. **FPPS**: Full-Pay-Per-Share, PPS that also pays expected transaction fees. **PPLNS**: Pay-Per-Last-N-Shares, a scheme in which a found block pays the shares of a recent window.
 - **P2Pool**: a decentralized pool whose nodes keep a **share chain**, a chain of shares from which PPLNS payouts are computed.
 - **Covenant payout tree**: the keyless transaction tree that pays payees who do not fit in the coinbase ([Covenant Payout Tree](#covenant-payout-tree)).
+- **Token share**: a share that can win a CashTokens merge-mining claim. Its claim transaction hashes the whole coinbase in VM script, so its coinbase is limited to `T = 3,072` bytes ([Covenant Payout Tree](#covenant-payout-tree)).
+- **Faster Blocks**: [CHIP-2025-03](https://gitlab.com/0353F40E/fablous), which sets one-minute blocks on Bitcoin Cash mainnet from 2027-05-15 (on chipnet since 2026-11-15) and measures time-based rules in ticks.
 - **IBLT**: invertible Bloom lookup table, a set-reconciliation structure used by Graphene block propagation.
 - **RTT**: round-trip time. **`setup_rtt`** is the time from sending `SetupConnection` to receiving `SetupConnection.Success`.
 - **`size_limit`**: the active block size limit in bytes for the target block. `getblocktemplate` calls it `sizelimit`, and `TemplateLimits` calls it `block_size_limit`.
 - **`max_tx_size`**: the active consensus maximum transaction size in bytes.
 - **`max_coinbase_size`**: the active consensus maximum coinbase transaction size in bytes.
 - **`min_tx_size`**: the consensus minimum transaction size in bytes.
-- **`base_unit`**, **`min_relay_fee_per_kb`**: defined in [Dynamic Consensus Bounds](#dynamic-consensus-bounds).
+- **`base_unit`**, **`min_relay_fee_per_kb`**, **`future_time_limit`**, **`coinbase_maturity`**: defined in [Dynamic Consensus Bounds](#dynamic-consensus-bounds).
 - **MB**, **MiB**: 1,000,000 bytes and 1,048,576 bytes.
 - **Diagram abbreviations**: BCH (Bitcoin Cash), TP (Template Provider), JD (Job Declaration), JDC (Job Declaration Client), CB (coinbase, as in CB-Only), MR (merkle root), Std and Ext (Standard and Extended Channels), SV1 (Stratum V1), B (bytes).
 
@@ -240,7 +244,8 @@ A node read over its Node API holds no row in this matrix. The pool or Job Decla
 All integers in Stratum V2 frame headers and extension payloads are little-endian unless stated otherwise, as in core Stratum V2. The core primitive types (`U8`, `U16`, `U24`, `U32`, `U64`, `U256`, `B0_255`, `STR0_255`, `B0_64K`, `B0_16M`, `SEQ0_255[T]`, `SEQ0_64K[T]`, `BOOL`) keep their encodings from [core Stratum V2 section 3.1](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#31-data-types-mapping):
 
 - `U24`: 3-byte unsigned little-endian integer (at most `16,777,215`).
-- `B0_255` and `STR0_255`: 1-byte `U8` length prefix, then raw bytes or a UTF-8 string.
+- `B0_255`: 1-byte `U8` length prefix, then raw bytes.
+- `STR0_255`: 1-byte `U8` length prefix, then printable ASCII bytes (`0x20` to `0x7E`). Core Stratum V2 treats any other byte as a protocol error ([sv2-spec PR #252](https://github.com/stratum-mining/sv2-spec/pull/252)), and so does this proposal, for every `STR0_255` field it defines.
 - `B0_64K`: 2-byte `U16` length prefix, then raw bytes.
 - `B0_16M`: 3-byte `U24` length prefix, then raw bytes (at most `16,777,215` bytes).
 - `SEQ0_64K[T]`: 2-byte `U16` element count (at most `65,535`), then `count` serialized elements of type `T`.
@@ -250,12 +255,12 @@ All integers in Stratum V2 frame headers and extension payloads are little-endia
 #### Bitcoin Cash Adaptation
 
 1. A Bitcoin Cash Template Provider must not include a BIP141 witness commitment output in `NewTemplate.coinbase_tx_outputs`. A Bitcoin Cash pool or Job Declaration validator must reject any declared coinbase that carries a BIP141 witness commitment (`6a 24 aa 21 a9 ed ...`), and must treat every non-coinbase transaction as having no witness serialization.
-2. Wherever core Stratum V2 names `wtxid` (notably `DeclareMiningJob.wtxid_list`), Bitcoin Cash implementations must fill and read those 32-byte hashes as Bitcoin Cash txids in internal byte order (as hashed, matching `AllocateMiningJobToken` and `DeclareMiningJob`).
+2. Wherever core Stratum V2 names `wtxid` (notably `DeclareMiningJob.wtxid_list`), Bitcoin Cash implementations must fill and read those 32-byte hashes as Bitcoin Cash txids in internal byte order (as hashed, not reversed for display).
 3. CTOR requires the transactions after the coinbase (index 0) to be in strictly ascending order of txid read as a big-endian number (`SHA256d(tx)` in RPC display order, which is ascending order of the reversed internal byte arrays). Therefore:
    - A Bitcoin Cash Template Provider must send a complete `NewTemplate` on every transaction-set change, and must not rely on append-only incremental merkle updates, whose intermediate branches shift under CTOR.
    - `DeclareMiningJob` transaction lists (`0x01` pages followed by `DeclareMiningJob.wtxid_list`) must be in CTOR order and must not contain duplicate txids or the coinbase transaction.
 4. In `CoinbaseOutputConstraints`, `coinbase_output_max_additional_sigops` must be read as reserving Bitcoin Cash SigChecks budget for the coinbase outputs that the pool adds. It is usually `0` for P2PKH and P2SH payout outputs, and must be an accurate count if custom outputs contain signature opcodes.
-5. Pools and Job Declaration Clients must limit `ntime` rolling so that shares accepted from miners satisfy the MTP rule (`MTP + 1 <= ntime`) and the future-time limit (`ntime <= node_time + 7200`) of Bitcoin Cash consensus. Where a share chain sets tighter bounds, those bounds apply.
+5. Pools and Job Declaration Clients must limit `ntime` rolling so that shares accepted from miners satisfy the MTP rule (`MTP + 1 <= ntime`) and the active `future_time_limit` of Bitcoin Cash consensus ([Dynamic Consensus Bounds](#dynamic-consensus-bounds)). That limit is two hours before Faster Blocks activates and twelve minutes after it, so it must not be a fixed constant. Where a share chain sets tighter bounds, those bounds apply.
 6. Public-facing Stratum V2 endpoints (Mining, Job Declaration, and Template Distribution not on localhost) must support Noise encryption (`NX`, authenticated by the authority key) for interoperability with SRI-based clients and pools. An implementation may offer plaintext Template Distribution on a local link (such as localhost behind a firewall) as an explicit non-default or localhost-only option.
 7. Tip changes:
    - Template Providers should learn of new tips from node events (tip hooks or ZeroMQ `hashblock` notifications) rather than multi-second RPC polling.
@@ -263,6 +268,18 @@ All integers in Stratum V2 frame headers and extension payloads are little-endia
    - On a new tip, a Template Provider or Integrated Stratum V2 Full Node should first send an empty template (coinbase only) for that tip, then the full fee-bearing template for the same tip, then refresh templates as fees rise.
    - Template Providers should keep recent tip-competing templates for a short time after a tip change, so that a `SubmitSolution` that arrives just after a reorg or tip advance can still be checked.
    - Pools, Job Declaration Clients and firmware must handle frequent `SetNewPrevHash` and `PayoutOutputsStale` messages. They must not treat ordinary tip races as pool failures, and must not close the connection because of them.
+   - Under Faster Blocks, tips change about once a minute instead of once every ten minutes. These rules are unchanged, and they matter ten times as often.
+
+#### Error Codes
+
+Core Stratum V2 uses string error codes and leaves the list to each implementation, which must document what its codes mean ([core Stratum V2 section 3.5](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#35-error-codes)). On Bitcoin Cash connections, the core error messages use the codes below. Each code is a `STR0_255`, so it is printable ASCII. A receiver must log a code it does not know and act on the protocol state, as section 3.5 requires. The codes of `0x5052` are in [Limits and Error Codes](#limits-and-error-codes).
+
+| Error Code | Message | Condition |
+|---|---|---|
+| `unsupported-feature-flags` | `SetupConnection.Error` | The server does not support a flag that the client set; `flags` lists the unsupported flags ([Refusal and Fallback](#refusal-and-fallback)) |
+| `stale-template-id` | `RequestTransactionData.Error` | The template is no longer current |
+| `template-id-not-found` | `RequestTransactionData.Error` | The Template Provider does not know the template |
+| `template-too-large` | `RequestTransactionData.Error` | The template exceeds the core limits on a connection that can not carry it ([Merkle-Path-Only Template Providers](#merkle-path-only-template-providers), [Backward Compatibility](#backward-compatibility)) |
 
 ### Extension Negotiation (0x0001) and Worker Tracking (0x0002)
 
@@ -280,12 +297,12 @@ Extension `0x0001` uses `extension_type = 0x0001` (channel bit clear) with three
 
 #### Extension Namespace
 
-`extension_type` is a 16-bit field, and core Stratum V2 assigns its values for Bitcoin. [Section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps `0x4000` to `0x7FFF` for experimental extensions and out of production equipment unless the core project allocates an id. No id exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04). The specification covers Bitcoin only, and it directs other chains to a namespace of their own (bit-aloo, Stratum V2 Discord, 2026-12-15).
+`extension_type` is a 16-bit field, and core Stratum V2 assigns its values for Bitcoin. [Section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) keeps `0x4000` to `0x7FFF` for experimental extensions and out of production equipment unless the core project allocates an id. No id exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04). The project states that its repository specifies Stratum V2 for Bitcoin, and that a fork of the specification for another chain keeps its own registry, with the section 3.4 rule on experimental ids for that fork to restate or drop ([sv2-spec PR #250](https://github.com/stratum-mining/sv2-spec/pull/250#issuecomment-6637767636), plebhash, 2026-11-04). A Stratum V2 maintainer gave Bitcoin Cash the same advice (bit-aloo, Stratum V2 Discord, 2026-12-15).
 
 This proposal defines that namespace for Bitcoin Cash. The meaning of an `extension_type` value is the pair `(chain_id, extension_type)`, not the 16-bit value alone:
 
 1. On a connection bound to the Bitcoin Cash chain, `extension_type` values in `0x4000` to `0x7FFF` mean what this proposal or a later Bitcoin Cash CHIP assigns. The same value on another chain means what that chain assigns, or nothing.
-2. `chain_id` changes at every fork and is not the genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share. It is the hash of the first block that exists only on that chain, never a block height and never a block that another chain also has. This proposal uses the hash of block `478,559`, the first Bitcoin Cash block: `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec`.
+2. A fork gives the new chain a new `chain_id`, and the chain it split from keeps its own. For a chain that split from another, `chain_id` is the hash of the first block that exists only on that chain: never a block height, and never a block that the parent also has. The genesis block hash, which Bitcoin, Bitcoin Cash, BSV and eCash share, identifies only the chain that never split off (Bitcoin). This proposal uses the hash of block `478,559`, the first Bitcoin Cash block: `000000000000000000651ef99cb9fcbe0dadde1d424bd9f15ff20136191a5eec`.
 3. A Bitcoin Cash implementation must not give a value in that range a meaning other than the one this proposal or a later Bitcoin Cash CHIP assigns, and must not assume that a value assigned on another chain carries its Bitcoin Cash meaning.
 4. The chain of a connection is established by its endpoint. A server that serves several chains should use a separate endpoint for each. An implementation that cannot establish the chain of a connection must not grant or request these ids on it.
 5. Frames are not translated between chains. A proxy that fronts several chains forwards bytes and must not rewrite extension ids.
@@ -357,14 +374,14 @@ These rules apply to the pages and chunks of `0x4C54` and to message `0x07` of `
 | `0x06` `SetCustomMiningJob.CoinbaseOutputs` | `(channel_id, request_id)` | `SetCustomMiningJob` | 8 | the whole coinbase |
 | `0x07` `NewExtendedMiningJob.CoinbaseSuffix` | `(channel_id, job_id)` | `NewExtendedMiningJob` | no fixed cap; stale sequences are dropped (rule 9) | the whole coinbase |
 | `0x08` `SubmitSolution.CoinbaseTx` | `template_id` | `SubmitSolution` | 4 (active and tip-competing templates) | the whole coinbase, against the `max_coinbase_size` reported for `template_id` (or the active `max_coinbase_size`) |
-| `0x0A` `AllocateMiningJobToken.CoinbaseOutputs` | `request_id` | `AllocateMiningJobToken.Success` | 8 | the rebuilt `coinbase_outputs` |
+| `0x0A` `AllocateMiningJobToken.CoinbaseOutputs` | `request_id` | `AllocateMiningJobToken.Success` | 8 | the rebuilt `coinbase_tx_outputs` |
 | `0x5052` `0x07` `PayoutOutputs.Chunk` | `request_id` | `0x5052` `0x01` or `0x05` | 8 | the rebuilt `coinbase_tx_outputs` |
 
 1. Every page or chunk (`0x01`, `0x03`, `0x05`, `0x06`, `0x07`, `0x08`, `0x0A` and `0x5052` `0x07`) must be non-empty. A receiver that gets an empty one must close the connection.
 2. A sender must send the chunks of a sequence in order, before the message that ends it. The receiver rebuilds the field by concatenating the chunks in arrival order, followed by the field in the ending message. That field may be empty when the chunks carried every byte, or may carry a tail of up to 65,535 bytes.
 3. When the field fits its core field (at most 65,535 bytes, or at most 65,535 txids for `0x01`), the sender must send no chunks, so the exchange is byte-for-byte core Stratum V2. When it does not fit, the sender must use chunks.
-4. Senders should fill each non-final chunk close to the `U24` frame payload limit, and each non-final `0x01` page with 65,535 entries.
-5. A receiver must close the connection when one sequence exceeds its count cap. The cap is `max(16, ceil(floor(size_limit / min_tx_size) / 65535) + 1)` pages for `0x01`. It is `max(16, ceil(max_coinbase_size / 65536) + 1)` chunks for a coinbase sequence (`0x05`, `0x06`, `0x07`, `0x08`, `0x0A` or `0x5052` `0x07`).
+4. A sender must make every chunk of a sequence except the last at least 65,535 bytes, and every `0x01` page except the last exactly 65,535 txids. It should fill each chunk close to the `U24` frame payload limit.
+5. A receiver must close the connection when one sequence exceeds its count cap. The cap is `max(16, ceil(floor(size_limit / min_tx_size) / 65535) + 1)` pages for `0x01`. It is `max(16, ceil(max_coinbase_size / 65535) + 1)` chunks for a coinbase sequence (`0x05`, `0x06`, `0x07`, `0x08`, `0x0A` or `0x5052` `0x07`). A sender that follows rule 4 stays within these caps.
 6. A receiver must check the rebuilt size against `max_coinbase_size` (last column above) before it allocates or validates scripts, and must close the connection when the size exceeds it.
 7. A receiver that gets a chunk for a key whose ending message has already arrived must close the connection: `0x01` or `0x05` after `DeclareMiningJob`, `0x06` after `SetCustomMiningJob`, `0x08` after `SubmitSolution`, and `0x0A` after `AllocateMiningJobToken.Success`.
 8. A receiver must close the connection when a new key would exceed the open-sequence cap above (for `0x01` and `0x05`, a 9th pending `request_id`).
@@ -409,7 +426,7 @@ request_id: U32 | unknown_tx_position_list: SEQ0_64K[U32]
 2. `unknown_tx_position_list` must be non-empty, and holds at most 65,535 positions (`SEQ0_64K`). A client that receives an empty `0x02` must close the connection.
 3. Once `0x4C54` is negotiated on a Full-Template Job Declaration connection, the server must use `0x02` for every missing-transactions request, even when all positions fit in `U16` (below 65,536).
 4. A client that negotiates `0x4C54` must accept both `0x02` (`U32`) and core `ProvideMissingTransactions` (`U16`), so that multi-coin servers stay interoperable.
-5. If the requested transactions do not fit in one `U24` frame, the client must reply with core `ProvideMissingTransactions.Success` holding the longest non-empty prefix of the requested positions whose serialized transactions fit in one frame. The frame limit here is a payload of 16,777,215 bytes, or the configured frame limit of the server up to `U24`. While `max_tx_size` is below 16,777,215 bytes minus framing overhead (it is 1,000,000 bytes today), every reply holds at least one transaction, so each exchange makes progress.
+5. If the requested transactions do not fit in one `U24` frame, the client must reply with core `ProvideMissingTransactions.Success` holding the longest non-empty prefix of the requested positions whose serialized transactions fit in one frame. The frame limit here is the full `U24` payload of 16,777,215 bytes ([Frame Size and Merkle Path Depth](#frame-size-and-merkle-path-depth)); a lower configured limit is not allowed on a connection that negotiated `0x4C54`. While `max_tx_size` is below 16,777,215 bytes minus framing overhead (it is 1,000,000 bytes today), every reply holds at least one transaction, so each exchange makes progress.
 6. The server must keep at most one outstanding missing-transactions request (`0x02` or core) per `request_id`, must check each returned txid against the declared list, and must request the remaining positions until it has every transaction.
 7. On an empty `ProvideMissingTransactions.Success` after positions were requested, or on a txid mismatch, the server must reject the declaration or close the connection.
 
@@ -425,7 +442,7 @@ template_id: U64 | transaction_list: SEQ0_64K[B0_16M]
 2. A Template Provider that serves transaction data enters Push Mode on a connection when it grants `0x4C54` there. In Push Mode, the Template Provider must push the transaction list of every template after its `NewTemplate` (and its activating `SetNewPrevHash`, if sent together) and before the next `NewTemplate`.
 3. A Full Push is zero or more `0x03` pages, ended by core `RequestTransactionData.Success` (`excess_data` empty, `transaction_list` carrying the remaining transactions, possibly none).
 4. The first template after negotiation, and any template after an aborted push, must be sent as a Full Push.
-5. If a client with `0x4C54` sends core `RequestTransactionData`, the Template Provider may answer with `0x03` pages followed by core `RequestTransactionData.Success` (or the core error codes `stale-template-id` or `template-id-not-found`), without changing the push `base_template_id`.
+5. If a client with `0x4C54` sends core `RequestTransactionData`, the Template Provider may answer with `0x03` pages followed by core `RequestTransactionData.Success` (or `RequestTransactionData.Error` with `stale-template-id` or `template-id-not-found`, [Error Codes](#error-codes)), without changing the push `base_template_id`.
 
 #### 0x04 RequestTransactionData.Kept
 
@@ -523,7 +540,7 @@ request_id: U32 | coinbase_tx_outputs_chunk: B0_16M
 ```
 
 1. Each chunk carries part of the serialized coinbase outputs and precedes core `AllocateMiningJobToken.Success` (`0x51`) with the same `request_id`.
-2. The client rebuilds `coinbase_outputs` from the chunks followed by `AllocateMiningJobToken.Success.coinbase_outputs` ([Chunking Rules](#chunking-rules)). The required or placeholder payout outputs of custodial pools and small payout sets fit in 65,535 bytes, so those pools send no `0x0A`.
+2. The client rebuilds `coinbase_tx_outputs` from the chunks followed by `AllocateMiningJobToken.Success.coinbase_tx_outputs` ([Chunking Rules](#chunking-rules)). The required or placeholder payout outputs of custodial pools and small payout sets fit in 65,535 bytes, so those pools send no `0x0A`.
 
 #### Frame Size and Merkle Path Depth
 
@@ -555,8 +572,8 @@ Coinbase-Only Job Declaration is Job Declaration with the `DECLARE_TX_DATA` flag
 
 #### Refusal and Fallback
 
-1. A pool configured to refuse Coinbase-Only must reject a `SetupConnection` with `DECLARE_TX_DATA` clear by replying with `SetupConnection.Error`, carrying `error_code = "unsupported-feature-flags"` and `flags = 0x00000001` (`DECLARE_TX_DATA`).
-2. A Job Declaration Client that receives this error may retry `SetupConnection` in Full-Template mode (`DECLARE_TX_DATA` set, with `0x4C54`) on the same connection, instead of guessing or disconnecting with no fallback.
+1. A pool configured to refuse Coinbase-Only must reject a `SetupConnection` with `DECLARE_TX_DATA` clear by replying with `SetupConnection.Error`, carrying `error_code = "unsupported-feature-flags"` and `flags = 0x00000001` (`DECLARE_TX_DATA`), and then close the connection, as core Stratum V2 does after every `SetupConnection.Error`.
+2. A Job Declaration Client that receives this error may open a new connection and set it up in Full-Template mode (`DECLARE_TX_DATA` set, with `0x4C54`), instead of guessing or giving up with no fallback. It must not send a second `SetupConnection` on the refused connection.
 
 #### Validation, Broadcast and Merge-Mining
 
@@ -691,7 +708,7 @@ When the payees of a pool do not fit in its coinbase budget `C`, the pool must p
 4. The output commitment `H` of `k` serialized outputs `out_0..out_{k-1}` is `acc_0 = empty`, `acc_{i+1} = SHA256(acc_i || out_i)`, `H = acc_k`. `out_i` is the 8-byte little-endian output value, the minimal script-number encoding of the locking script length (one byte for the allowed payee scripts and for P2SH32), and the locking script bytes. Tokens are absent.
 5. The root covenant must commit to three fee-rate variants, each a rational rate in `base_unit` per 1,000 bytes. For a variant, `n` is the number of tree payees, `s_i` is the serialized size of the output of payee `i`, `B_j` is the serialized size of node transaction `j`, and `O = sum_j B_j - sum_i s_i` is the bytes that are not payee outputs. Payee `i` funds `phi_i = ceil(s_i * rate_per_kb / 1000) + ceil(O * rate_per_kb / (1000 * n))` and receives its amount less `phi_i`. Each non-root node output holds the total value of its outputs plus `ceil(B_j * rate_per_kb / 1000)`; the root output holds the total tree value, and the root transaction pays `ceil(B_root * rate_per_kb / 1000)` plus the rounding excess of the shared term, which is below `n` satoshis. The root allows the three output commitments in ascending rate order; every other node allows one commitment, the outputs of that variant. BitcoinCash-p2poolv2 starts with `[1000, 2000, 3000]` satoshis per kilobyte (1, 2 and 3 satoshis per byte), which costs about 42 satoshis per payee at 1,000 sat/kB for 500 P2PKH outputs.
 6. A tree leaf below the active relay dust threshold at the highest permitted variant must merge into the largest payee, until all tree outputs satisfy relay dust rules.
-7. Tree unroll transactions carry no signatures, and their txids are known as soon as the block is found. Nodes of the pool should broadcast them once the coinbase reaches 100 confirmations (`COINBASE_MATURITY`).
+7. Tree unroll transactions carry no signatures, and their txids are known as soon as the block is found. Nodes of the pool should broadcast them once the coinbase is mature under the active `coinbase_maturity` ([Dynamic Consensus Bounds](#dynamic-consensus-bounds)), and must not assume a fixed count of blocks.
 8. Every root and node redeem script must be built from the template in [`covenant/tree_node.cashasm`](covenant/tree_node.cashasm), with the push encoding, fixed parameter slot widths and hash-check form defined there. The serialized script must equal the template bytes for the given parameters; a script with different bytes does not satisfy this specification. [`covenant/vectors.json`](covenant/vectors.json) holds worked vectors and rejected spends, checked by [`covenant/verify_vectors.py`](covenant/verify_vectors.py). The tested reference is the `NodeCovenant` of BitcoinCash-p2poolv2; [`covenant/reference/README.md`](covenant/reference/README.md) links the source and tests.
 
 ### CashTokens Merge-Mining Disclosure (0x4D4D)
@@ -772,13 +789,15 @@ channel_id: U32 | job_id: U32 | category: U256 | n: U16 | aux_proof_v2: B[n] | m
 ### Dynamic Consensus Bounds
 
 1. Every Bitcoin Cash Stratum V2 implementation must take its bounds from the active consensus parameters, monetary precision (`base_unit`) and network relay fee policy (`min_relay_fee_per_kb`), rather than from constants of one era. They apply at the height and MTP of the target block:
-   - `size_limit`: the active ABLA block size limit of the template or parent block (at least 32,000,000 bytes on Bitcoin Cash mainnet today, and changing with ABLA state).
+   - `size_limit`: the active ABLA block size limit of the template or parent block (at least 32,000,000 bytes on Bitcoin Cash mainnet today, at least 3,200,000 bytes per one-minute block after Faster Blocks activates, and changing with ABLA state).
    - `max_tx_size`: the active consensus maximum transaction size (1,000,000 bytes today).
    - `max_coinbase_size`: the active consensus maximum coinbase transaction size (equal to `max_tx_size` today). If a future upgrade sets the coinbase limit to `size_limit` or another bound, implementations must track that value.
    - `min_tx_size`: the consensus minimum transaction size (65 bytes since Upgrade 9).
    - `base_unit`: the smallest consensus accounting unit (10^-8 BCH, 1 satoshi, today). If a future upgrade adds fractional satoshis, `base_unit` follows it; `U64` value fields can count units down to 10^-11 BCH.
    - `min_relay_fee_per_kb`: the active network minimum relay fee rate in `base_unit` per 1,000 bytes (1,000 sat/kB, which is 1 sat/byte, today). It can go below 1 sat/byte without a consensus change.
-2. Fixed constants of one upgrade era, such as the 32 MB ABLA floor or the 1,000,000-byte `max_tx_size`, must not be hardcoded as permanent wire limits.
+   - `future_time_limit`: the latest header timestamp the node accepts for the target block. It is two hours ahead of node time before Faster Blocks activates, and twelve minutes ahead of the local clock after it, with the transition floor that CHIP-2025-03 defines.
+   - `coinbase_maturity`: the depth at which a coinbase output can be spent (100 blocks today; 60,000 ticks, which is 1,000 one-minute blocks, after Faster Blocks activates).
+2. Fixed constants of one upgrade era, such as the 32 MB ABLA floor, the 1,000,000-byte `max_tx_size`, the two-hour future-time limit or the 100-block coinbase maturity, must not be hardcoded as permanent wire limits. Faster Blocks changes three of them at one activation.
 3. `U64` value fields (`NewTemplate.coinbase_tx_value_remaining` and `available_payout_value` of `0x5052`) must be read as counts of `base_unit`.
 4. Implementations must not build a fixed 1 sat/byte rate or an integer-satoshi fee floor into wire semantics.
 5. Raising a cap for large blocks or large coinbases must not remove the cap. The [Node API Rules](#node-api-rules) and rule 4 of [Stratum V1 Translator Proxies](#stratum-v1-translator-proxies) apply this to replies and to Stratum V1 lines.
@@ -849,7 +868,7 @@ The [`conformance/`](conformance/README.md) and [`covenant/`](covenant/README.md
 
 ## Implementations
 
-Status as of 2026-12-16. The CHIP maintainer maintains BitcoinCash-p2poolv2 and Pickaxe and wrote the Knuth Stratum V2 pull requests. Message numbers below are what each repository implements, not the messages a role may use.
+Status as of 2026-12-17. The CHIP maintainer maintains BitcoinCash-p2poolv2 and Pickaxe and wrote the Knuth Stratum V2 pull requests. Message numbers below are what each repository implements, not the messages a role may use.
 
 - [BitcoinCash-p2poolv2](https://github.com/CyberAshven/BitcoinCash-p2poolv2): P2Pool node acting as Job Declaration Server (Coinbase-Only by default, and Full-Template) and Template Distribution client. The current tree serves Stratum V2 only. It implements Coinbase-Only by default, `0x0001`, `0x0002`, `0x4C54` `0x01` to `0x04`, `0x5052` `0x00` to `0x06`, `0x4D4D` and the covenant payout tree (`F = 500`). It does not implement `0x4C54` `0x05` to `0x0A` or `0x5052` `0x07`. Coinbase-Only Job Declaration is in the [v0.0.1-alpha pre-release](https://github.com/CyberAshven/BitcoinCash-p2poolv2/releases/tag/v0.0.1-alpha).
   - Reference documentation: [`docs/bch-job-declaration.md`](https://github.com/CyberAshven/BitcoinCash-p2poolv2/blob/main/docs/bch-job-declaration.md).
@@ -863,12 +882,14 @@ Status as of 2026-12-16. The CHIP maintainer maintains BitcoinCash-p2poolv2 and 
   - Reference documentation: [`docs/sv2.md`](https://github.com/k-nuth/kth/blob/master/docs/sv2.md), including the [template flow](https://github.com/k-nuth/kth/blob/master/docs/sv2.md#template-flow).
   - Under review: Noise ([#807](https://github.com/k-nuth/kth/pull/807)); local Mining Server ([#817](https://github.com/k-nuth/kth/pull/817)); built-in Job Declaration Client with Coinbase-Only default, Full-Template and solo fallback ([#832](https://github.com/k-nuth/kth/pull/832)); failover between upstreams ([#833](https://github.com/k-nuth/kth/pull/833)); Tor and I2P upstreams ([#993](https://github.com/k-nuth/kth/pull/993), [#1005](https://github.com/k-nuth/kth/pull/1005)); `0x5052` `0x00` to `0x03` ([#834](https://github.com/k-nuth/kth/pull/834)); `0x4C54` `0x01` to `0x04` ([#835](https://github.com/k-nuth/kth/pull/835), [#879](https://github.com/k-nuth/kth/pull/879)); `0x0002` ([#881](https://github.com/k-nuth/kth/pull/881)); empty-template-first tip changes ([#1184](https://github.com/k-nuth/kth/pull/1184)); `0x4D4D` ([#1186](https://github.com/k-nuth/kth/pull/1186)).
   - Node API: JSON-RPC `getblocktemplate` on `master`; mining over gRPC and Cap'n Proto under review in [#1181](https://github.com/k-nuth/kth/pull/1181) and [#1183](https://github.com/k-nuth/kth/pull/1183).
-  - [#834](https://github.com/k-nuth/kth/pull/834) is the default path. `sv2.jd.mode` defaults to `coinbase-only`: the node does not send the transaction list, asks the pool for the coinbase outputs (`0x5052` `0x00` to `0x03`), and installs them with `SetCustomMiningJob`. Those outputs are `B0_64K`, so a payout of at most 65,535 bytes is covered. Coinbase-only does not request `0x4C54`, and the Mining connection does not negotiate extensions. `0x5052` `0x04` to `0x06` (a second node rechecking the outputs) and `0x07` are not in this pull request. A payout that fits does not need them.
-  - [#835](https://github.com/k-nuth/kth/pull/835) and [#879](https://github.com/k-nuth/kth/pull/879) lift the other 65,535, the transaction count. A template of more than 65,535 transactions is declared in pages (`0x4C54` `0x01` and `0x02` on Job Declaration, `0x03` and `0x04` on Template Distribution). A `ProvideMissingTransactions` reply that does not fit one frame carries the longest prefix that fits, and the pool asks again. Core coinbase fields stay `B0_64K`. Incoming frames are still refused above 1 MiB. Outgoing frames may use the full `U24` length of 16,777,215 bytes. The per-frame cap stays `U24`; a larger coinbase or block is several frames ([Wider Frame Lengths Instead of Chunking](alternatives.md#wider-frame-lengths-instead-of-chunking)).
-  - [#835](https://github.com/k-nuth/kth/pull/835) (`d7aaffc2`) also sends a coinbase above 65,535 bytes as chunks, up to the 1,000,000-byte consensus transaction limit. Coinbase-only requests `0x4C54`. The Mining connection requests `0x4C54` before `OpenExtendedMiningChannel`. The client sends `0x05` before `DeclareMiningJob` when the suffix does not fit `B0_64K`, sends `0x06` before `SetCustomMiningJob` when the Mining connection granted `0x4C54`, and rebuilds `0x0A` and `0x5052` `0x07` in front of the core success field. The local Mining Server sends `0x07` when a downstream job suffix does not fit `B0_64K`. One 1,000,000-byte coinbase chunk still fits under the 1 MiB receive cap. [#879](https://github.com/k-nuth/kth/pull/879) does not include these coinbase chunks.
-  - Still not implemented: `0x08` (solution coinbase), `0x09` (live template limits), receiving `0x07` from an upstream pool, `0x5052` `0x04` to `0x06`, and raising the 1 MiB receive cap to the full `U24` payload. [#834](https://github.com/k-nuth/kth/pull/834) is unchanged and still covers a payout that fits in one success message.
+  - [#834](https://github.com/k-nuth/kth/pull/834) is the default path. `sv2.jd.mode` defaults to `coinbase-only`: the node does not send the transaction list, asks the pool for the coinbase outputs (`0x5052` `0x00` to `0x03`), and installs them with `SetCustomMiningJob`. On its own, #834 covers a payout of at most 65,535 bytes and does not request `0x4C54`.
+  - [#835](https://github.com/k-nuth/kth/pull/835) and [#879](https://github.com/k-nuth/kth/pull/879) lift the transaction-count limit. A template of more than 65,535 transactions is declared in pages (`0x4C54` `0x01` and `0x02` on Job Declaration, `0x03` and `0x04` on Template Distribution). A `ProvideMissingTransactions` reply that does not fit one frame carries the longest prefix that fits, and the pool asks again. Outgoing frames may use the full `U24` length of 16,777,215 bytes; incoming frames are still refused above 1 MiB, below the full `U24` payload that [Frame Size and Merkle Path Depth](#frame-size-and-merkle-path-depth) requires.
+  - [#835](https://github.com/k-nuth/kth/pull/835), which builds on #834, also carries coinbases above 65,535 bytes as chunks, up to the 1,000,000-byte consensus transaction limit. With it, coinbase-only requests `0x4C54`, the client sends `0x05` and `0x06` and rebuilds `0x0A` and `0x5052` `0x07`, and the local Mining Server sends `0x07` to downstream Extended Channels. #879 does not include these coinbase chunks.
+  - In progress: `0x08` (solution coinbase), `0x09` (live template limits), receiving `0x07` from an upstream pool, `0x5052` `0x04` to `0x06`, and the full `U24` receive cap.
 - [Pickaxe](https://github.com/CyberAshven/pickaxe-miner): miner, Job Declaration client and server, Template Distribution client and server, and merge-mining. It originated the `CTMM` and `CTMD` v2 and `0x4D4D` disclosure format, merged in [PR #70](https://github.com/CyberAshven/pickaxe-miner/pull/70). It implements `0x0001`, `0x0002`, `0x5052` `0x00` to `0x03`, and `0x4C54` `0x01` to `0x04` (Job Declaration `0x01` and `0x02`, Template Distribution `0x03` and `0x04`). It does not implement `0x4C54` `0x05` to `0x0A` or `0x5052` `0x04` to `0x07`. It reads node work over the Node API (JSON-RPC, bchd gRPC, Knuth gRPC or Cap'n Proto).
-- [Mujina](https://github.com/256foundation/mujina): ASIC mining firmware (Stratum V1) that reaches Stratum V2 pools through a Translator Proxy. The open pull request [`256foundation/mujina#155`](https://github.com/256foundation/mujina/pull/155), under review, raises its pool message cap to 2 MiB so that `mining.notify` can carry a 1,000,000-byte coinbase.
+- [Mujina](https://github.com/256foundation/mujina): ASIC mining firmware (Stratum V1) that reaches Stratum V2 pools through a Translator Proxy. The open pull request [`256foundation/mujina#155`](https://github.com/256foundation/mujina/pull/155), ready for review since 2026-12-06, raises its pool message cap to 2 MiB so that `mining.notify` can carry a 1,000,000-byte coinbase.
+
+No implementation sends or receives `0x4C54` `0x08` or `0x09` yet, and no pool receives `0x05`, `0x06` or sends `0x0A` yet. That work, and the other missing messages listed above, is in progress in Knuth, BitcoinCash-p2poolv2 and Pickaxe.
 
 ## Stakeholders
 
@@ -891,7 +912,7 @@ This specification builds on the following work:
 
 ## Changelog
 
-- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, and the deviation from the experimental id rule. The 2026-12-16 revision corrects the implementation record: Pickaxe implements `0x4C54` `0x01` to `0x04`, and the current P2Poolv2 tree serves Stratum V2 only. The same revision records the Knuth split: `#834` covers coinbase-only payouts of at most 65,535 bytes, and `#835` and `#879` page templates of more than 65,535 transactions. A later revision records `#835` commit `d7aaffc2`: coinbase-only requests `0x4C54`, and the client sends `0x05`, `0x06` and `0x07` and rebuilds `0x0A` and `0x5052` `0x07`. `0x08`, `0x09` and a full `U24` receive cap are still absent.
+- **v0.0.1 (unpublished draft)**: Initial draft, including the Bitcoin Cash extension namespace, the chain binding rules, the chain id derivation for forks, testnets and resets, and the deviation from the experimental id rule. The 2026-12-17 revision takes the bounds that Faster Blocks changes (the per-block size floor, the future-time limit and coinbase maturity) from the active consensus rules. It requires every chunk except the last to carry at least 65,535 bytes and uses 65,535 in both count caps, sets the full `U24` payload as the only frame limit for `0x02` replies, and moves the Full-Template retry after a Coinbase-Only refusal to a new connection. It defines the error codes that core Stratum V2 no longer lists, follows the printable ASCII rule for `STR0_255`, cites sv2-spec PR #250 for the namespace, corrects the BSV chain id to block `556,767`, and records each implementation by pull request.
 
 ## Copyright
 

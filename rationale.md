@@ -38,7 +38,7 @@ On small blocks, `0x4C54` adds no frames. With at most 65,535 transactions and c
 
 ## Use of a Bitcoin Cash Extension Namespace
 
-[Core Stratum V2 section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) requires each `extension_type` value either to sit in `0x4000` to `0x7FFF` and stay out of production equipment, or to be allocated by email to `extensions@stratumprotocol.org`. No allocation exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04). The specification covers Bitcoin only, and it directs other chains to a namespace of their own (bit-aloo, Stratum V2 Discord, 2026-12-15).
+[Core Stratum V2 section 3.4](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#34-protocol-extensions) requires each `extension_type` value either to sit in `0x4000` to `0x7FFF` and stay out of production equipment, or to be allocated. Allocations are requested by email to the Bitcoin Protocol Development List and `extensions@stratumprotocol.org`, and [section 3.4.1](https://github.com/stratum-mining/sv2-spec/blob/main/03-Protocol-Overview.md#341-extension-type-field-usage) places the registry in the specification repository. No allocation exists for Bitcoin Cash: the project closed a direct-payout extension on the ground that the premise, not the message layout, was wrong ([sv2-spec PR #249](https://github.com/stratum-mining/sv2-spec/pull/249), closed by plebhash, 2026-11-04). It states that the repository specifies Stratum V2 for Bitcoin, and that a fork of the specification for another chain keeps its own registry, with the section 3.4 rule on experimental ids for that fork to restate or drop ([sv2-spec PR #250](https://github.com/stratum-mining/sv2-spec/pull/250#issuecomment-6637767636), plebhash, 2026-11-04). A Stratum V2 maintainer gave Bitcoin Cash the same advice (bit-aloo, Stratum V2 Discord, 2026-12-15).
 
 The proposal therefore keys the meaning of an `extension_type` value on a pair, `(chain_id, extension_type)`, and defines the Bitcoin Cash namespace inside the range ([Extension Namespace](README.md#extension-namespace)). `chain_id` must change at every fork. The genesis block hash does not work, because Bitcoin, Bitcoin Cash, BSV and eCash share it. The hash of the first block that only the chain has does work, because a fork produces a block that no other chain has.
 
@@ -50,7 +50,7 @@ The chain id below is the hash of that block on that chain, not the block height
 |---|---|---|---|
 | Bitcoin | block `0` | `0x4000` to `0x7FFF` for experiments, allocated ids for production | Bitcoin Cash never grants a Bitcoin Cash id on a Bitcoin connection |
 | Bitcoin Cash | block `478,559` | `0x4000` to `0x7FFF` | `0x4C54`, `0x5052` and `0x4D4D` as defined by this proposal |
-| BSV | block `556,766` | `0x4000` to `0x7FFF` | It may give `0x4C54` a different meaning; no collision with Bitcoin Cash |
+| BSV | block `556,767` | `0x4000` to `0x7FFF` | It may give `0x4C54` a different meaning; no collision with Bitcoin Cash |
 | eCash | block `661,648` | `0x4000` to `0x7FFF` | Same; a pool serving both chains grants each endpoint its own list |
 | DigiByte | block `0` | `0x4000` to `0x7FFF` | Independent chain with its own genesis; SHA256d is one of its five algorithms, so it shares hardware but not history |
 
@@ -58,14 +58,14 @@ A worked deployment: a pool serves Bitcoin on port `3333`, Bitcoin Cash on `3334
 
 ### Why the chain id is a block hash
 
-An integer would need an authority: a registry that decides who owns which value, a queue, and a rule for disputes. No such authority exists for Stratum V2. Its specification is Bitcoin only, it directs other chains to a namespace of their own, and the address it gives for extension ids, `extensions@stratumprotocol.org`, resolves only to GitHub Pages and accepts no mail. A block hash needs none of that. Any chain computes its own value from a block it already has, and no one can be refused one.
+An integer would need an authority: a registry that decides who owns which value, a queue, and a rule for disputes. The Stratum V2 registry is the specification repository, which serves Bitcoin only and leaves a fork for another chain to keep its own registry ([sv2-spec PR #250](https://github.com/stratum-mining/sv2-spec/pull/250#issuecomment-6637767636)). The address it gives for allocation requests, `extensions@stratumprotocol.org`, has no mail server. A block hash needs none of that. Any chain computes its own value from a block it already has, and no one can be refused one.
 
 | Identifier | Size | Assigned by | Problem |
 |---|---|---|---|
 | Integer | 1 to 2 bytes | a registry | needs an authority, a queue and dispute rules, and can be squatted |
 | Name string | variable | convention | spelling, case and aliases, and every chain claims the short names |
 | Network magic | 4 bytes | each implementation | Bitcoin Cash and BSV inherited the same value |
-| SLIP-44 coin type | 4 bytes | a registry | a fork reuses the parent value, and the registry is not ours |
+| SLIP-44 coin type | 4 bytes | a registry | it numbers coins for wallet key paths, and the registry is not ours |
 | Block hash | 32 bytes | nobody | none, and it is already public and verifiable |
 
 The size costs nothing at runtime. The chain id is not in the frame header and not in any message, so 32 bytes cost what 1 byte would. It appears in configuration, in logs, in documentation and in the optional `prev_hash` check. Implementations should hardcode the Bitcoin Cash value, accept a short alias such as `bch` in configuration, and compare all 32 bytes.
@@ -102,7 +102,7 @@ A node that serves one chain is never in that position, so it does not compare a
 
 This is why [Handshake Rules](README.md#handshake-rules) rule 5 forbids translating frames, and why rule 4 puts the chain on the endpoint. Both rules exist for the multi-chain layer. Remove that layer and the class of error disappears with it: no frame translation, no second tip, no second `prev_hash`, and no way to hand Bitcoin Cash work to an endpoint on another chain.
 
-A translator for Stratum V1 hardware has the same shape as a node. It bridges ASICs to one chain, so it inherits the same answer: no chain id and no mixing, with `0x4C54` required before it serves ([Use of Translator Proxies for Stratum V1 Hardware](#use-of-translator-proxies-for-stratum-v1-hardware)). It becomes a multi-chain proxy only if someone builds it that way, and then rules 4 and 5 apply.
+A translator for Stratum V1 hardware has the same shape as a node. It bridges ASICs to one chain, so it inherits the same answer: no chain id and no mixing, with `0x4C54` negotiated upstream whenever the upstream coinbase can be more than 65,535 bytes ([Use of Translator Proxies for Stratum V1 Hardware](#use-of-translator-proxies-for-stratum-v1-hardware)). It becomes a multi-chain proxy only if someone builds it that way, and then rules 4 and 5 apply.
 
 Integrated Stratum V2 is therefore the reference deployment, and the simplest correct one: one process, one chain, one set of listeners, and no middlebox that must be correct about a rule the node satisfies by construction.
 
@@ -114,7 +114,7 @@ The SRI libraries are codecs, not a registry. They parse and emit frames by `ext
 
 ### The deviation
 
-Section 3.4 says ids in the experimental range must not be in production equipment. This proposal departs from that sentence deliberately. The core project declined a non-Bitcoin extension, its specification stays Bitcoin-only, and the namespace is what remains. The deviation is bounded: the ids are chain-bound, enabled only through `0x0001`, refused when the chain is unknown, and replaced by aliases if an allocation ever arrives ([Handshake Rules](README.md#handshake-rules) rule 7).
+Section 3.4 says ids in the experimental range must not be in production equipment. This proposal restates that rule for Bitcoin Cash, which the upstream project leaves to a fork for another chain ([sv2-spec PR #250](https://github.com/stratum-mining/sv2-spec/pull/250#issuecomment-6637767636)). The core project declined a non-Bitcoin extension, its specification stays Bitcoin-only, and the namespace is what remains. The deviation is bounded: the ids are chain-bound, enabled only through `0x0001`, refused when the chain is unknown, and replaced by aliases if an allocation ever arrives ([Handshake Rules](README.md#handshake-rules) rule 7).
 
 ## Use of Mandatory Replies to Extension Requests
 
@@ -126,7 +126,7 @@ Requiring every Bitcoin Cash server to answer `0x0001` turns that wait into one 
 
 If `0x4C54` code ran only above 65,535 transactions or 65,535-byte coinbases, implementations could run for months on small blocks without exercising it. A demand surge would then break declarations across a pool at once.
 
-Three rules move that failure to the first connection. Serving Bitcoin Cash refuses peers that lack `0x4C54` when they connect. A Full-Template Job Declaration Server uses the `U32` message `0x02` for every missing-transactions request, so that path runs on every declared job. The conformance suite tests both sides of 65,535 transactions and of 32,000,000 bytes.
+Three rules move that failure to the first connection. Serving Bitcoin Cash refuses peers that lack `0x4C54` when they connect. A Full-Template Job Declaration Server uses the `U32` message `0x02` for every missing-transactions request, so that path runs on every declared job. The conformance suite tests both sides of 65,535 transactions and of `floor(size_limit / min_tx_size)` transactions.
 
 A client that can not get `0x4C54` fails over or stops with an error that names it. It does not mine in a degraded mode that fails later, when blocks grow.
 
@@ -150,7 +150,7 @@ On a new tip, assembling and CTOR-sorting a full block from a large mempool take
 
 Measured on regtest with this order, Knuth sends `SetNewPrevHash` 1.7 to 6.2 ms after connecting a block with 5,000 transactions left in the mempool (87 to 115 ms before the change). With 20,000 left, it takes 7.6 to 13.9 ms (421 to 453 ms before). Both are medians of three blocks ([`k-nuth/kth#1184`](https://github.com/k-nuth/kth/pull/1184), under review).
 
-Tip changes would come ten times as often if a future upgrade adopted one-minute blocks. [CHIP-2025-03 Faster Blocks](https://gitlab.com/0353F40E/fablous) proposes this ([discussion](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513)); it is a proposal and is not active.
+Tip changes come ten times as often with one-minute blocks. [CHIP-2025-03 Faster Blocks](https://gitlab.com/0353F40E/fablous) ([discussion](https://bitcoincashresearch.org/t/chip-2025-03-faster-blocks-for-bitcoin-cash/1513)) is accepted and sets them on mainnet from 2027-05-15; chipnet has run them since 2026-11-15.
 
 ## Use of Node API Setups
 
@@ -205,7 +205,7 @@ The beneficiary is any miner on a direct-payout pool that it does not operate. T
 | One operator, payout rule and token format published | any independent node that runs the same rule | a check without trusting that operator |
 | One operator, rule private | only that operator | the messages exist, the trust does not change |
 
-The last row is the limit, and it is worth stating. The extension standardizes the question and the answer, not the rule behind them. A pool that wants the check to mean something publishes its payout rule and token format, so that an independent node can recompute; a pool that keeps them private has a second machine, not a second opinion. P2Poolv2 is in the third row by construction, because its rule is the protocol.
+The last row is the limit, and it is worth stating. The extension standardizes the question and the answer, not the rule behind them. A pool that wants the check to mean something publishes its payout rule and token format, so that an independent node can recompute; a pool that keeps them private has a second machine, not a second opinion. P2Poolv2 needs no such step: its payout rule is the share-chain protocol, so any P2Pool node can recompute the outputs, as in the first two rows.
 
 ## Use of the Covenant Payout Tree
 
@@ -219,7 +219,7 @@ Paying the smallest payees in the coinbase first keeps them out of the tree, whe
 
 ## Choice of Rational Fee Variants
 
-The covenant payout tree commits to three fee rates in `base_unit` per 1,000 bytes, instead of a fixed integer number of satoshis per byte. Bitcoin Cash nodes already account relay fees per kilobyte. Future share versions can therefore lower the variants below 1 satoshi per byte (such as 100, 10 or 1 sat/kB) as relay policy and dust limits fall, and to fractional-satoshi rates if a future upgrade adds them.
+The covenant payout tree commits to three fee rates in `base_unit` per 1,000 bytes, instead of a fixed integer number of satoshis per byte. Bitcoin Cash nodes already account relay fees per kilobyte. A later version of the payout rule (on a share chain, a later share version) can therefore lower the variants below 1 satoshi per byte (such as 100, 10 or 1 sat/kB) as relay policy and dust limits fall, and to fractional-satoshi rates if a future upgrade adds them.
 
 Paying as many payees as possible in the coinbase, with no fee and no dust floor, protects small miners. Keeping tree fees rational and upgradeable protects tree payees. Together they keep a high per-byte fee floor from trapping either group if the value of BCH rises.
 
@@ -233,7 +233,7 @@ Coinbase-Only jobs carry no `DeclareMiningJob.excess_data`, so they can not disc
 
 ## Use of Dynamic Consensus Bounds
 
-Bitcoin Cash parameters change through network upgrades. ABLA ([CHIP-2023-04](https://gitlab.com/0353F40E/ebaa)) changes `size_limit` with demand. A future upgrade could also raise `max_tx_size` (for example to 4 MB or 8 MB), set a separate coinbase limit, or add finer monetary units. Wire limits tied to the constants of one era would turn each such upgrade into a Stratum V2 upgrade. Taking every bound from the active consensus parameters, through `TemplateLimits` or the Node API, lets the same messages work before and after.
+Bitcoin Cash parameters change through network upgrades. ABLA ([CHIP-2023-04](https://gitlab.com/0353F40E/ebaa)) changes `size_limit` with demand. Faster Blocks ([CHIP-2025-03](https://gitlab.com/0353F40E/fablous)) changes the per-block size limit, the future-time limit and coinbase maturity at one activation. A future upgrade could also raise `max_tx_size` (for example to 4 MB or 8 MB), set a separate coinbase limit, or add finer monetary units. Wire limits tied to the constants of one era would turn each such upgrade into a Stratum V2 upgrade. Taking every bound from the active consensus parameters, through `TemplateLimits` or the Node API, lets the same messages work before and after.
 
 The same applies to fees. Under a fixed supply of 21,000,000 BCH, the security of Bitcoin Cash moves over successive halvings from block subsidy to transaction fees. If the purchasing power of each coin rises over decades, a fixed 1 sat/byte relay rate or an integer-satoshi fee floor would make ordinary payments, and the unroll transactions of the covenant payout tree, more expensive than needed. Rates per 1,000 bytes (100, 10 or 1 sat/kB) can express lower fees today, and fractional satoshis could extend that if a future upgrade adds them.
 

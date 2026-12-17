@@ -999,6 +999,12 @@ def verify_plus_minus_one_boundaries() -> None:
     assert len(c_17m) == 2
     assert (b"".join(c_17m) + t_17m) == big_cb
 
+    # Sender rule: every chunk except the last carries at least 65,535 bytes,
+    # so a conforming sequence never exceeds the receiver count cap.
+    for chunks, max_cb in ((c_65536, 1_000_000), (c_1m, 1_000_000), (c_17m, 32_000_000)):
+        assert all(len(c) >= MAX_B0_64K for c in chunks[:-1])
+        assert len(chunks) <= max(16, math.ceil(max_cb / MAX_B0_64K) + 1)
+
     # 5. TemplateLimits (0x09) validation bounds & merkle_path depth >= 32
     def validate_template_limits(
         block_size_limit: int, max_tx_size: int, max_coinbase_size: int, min_tx_size: int
@@ -1033,7 +1039,7 @@ def verify_plus_minus_one_boundaries() -> None:
 
     # 6. Empty-chunk / empty-page rejection and per-request chunk/page-count DoS caps
     def validate_chunk_sequence(chunks: list[bytes], max_coinbase_size: int) -> None:
-        max_chunks = max(16, math.ceil(max_coinbase_size / 65536) + 1)
+        max_chunks = max(16, math.ceil(max_coinbase_size / MAX_B0_64K) + 1)
         if len(chunks) > max_chunks:
             raise ValueError("coinbase chunk count exceeded cap")
         total = 0
@@ -1058,8 +1064,8 @@ def verify_plus_minus_one_boundaries() -> None:
             raise ValueError("declared txids exceed size_limit / min_tx_size")
 
     # Empty chunk and chunk-count cap +/-1 checks
-    for max_cb, expected_cap in [(1_000_000, 17), (16_777_216, 257)]:
-        assert max(16, math.ceil(max_cb / 65536) + 1) == expected_cap
+    for max_cb, expected_cap in [(1_000_000, 17), (16_777_216, 258)]:
+        assert max(16, math.ceil(max_cb / MAX_B0_64K) + 1) == expected_cap
         validate_chunk_sequence([b"\x01"] * expected_cap, max_cb)
         for bad_chunks in ([b""], [b"\x01"] * (expected_cap + 1)):
             try:
@@ -1067,6 +1073,22 @@ def verify_plus_minus_one_boundaries() -> None:
                 raise AssertionError(f"accepted invalid chunk sequence for max_cb={max_cb}")
             except ValueError:
                 pass
+
+    # STR0_255 carries printable ASCII only (0x20..0x7E); +/-1 at both ends
+    def validate_str0_255(value: bytes) -> None:
+        if len(value) > 255:
+            raise ValueError("STR0_255 longer than 255 bytes")
+        if any(b < 0x20 or b > 0x7E for b in value):
+            raise ValueError("STR0_255 byte outside printable ASCII")
+
+    for ok in (b"", b" ", b"~", b"/Knuth:1.9.0/", b"unsupported-feature-flags", b"x" * 255):
+        validate_str0_255(ok)
+    for bad in (b"\x1f", b"\x7f", "\u00e9".encode("utf-8"), b"x" * 256):
+        try:
+            validate_str0_255(bad)
+            raise AssertionError(f"accepted invalid STR0_255: {bad!r}")
+        except ValueError:
+            pass
 
     # Empty 0x01 page and page-count cap +/-1 checks
     for s_limit, expected_pages in [(32_000_000, 16), (80_000_000, 20)]:
