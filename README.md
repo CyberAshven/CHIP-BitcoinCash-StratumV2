@@ -520,7 +520,7 @@ template_id: U64 | block_size_limit: U64 | max_tx_size: U64 | max_coinbase_size:
 ```
 
 1. A Template Provider that granted `0x4C54` on a connection must send `0x09` for every template on that connection. It must send it after `NewTemplate` (and its activating `SetNewPrevHash`, if sent together) and before any `0x03` or `0x04` frame for that `template_id`.
-2. The fields carry the active consensus bounds of `template_id`: `block_size_limit` (the `size_limit` of the template), `max_tx_size`, `max_coinbase_size` and `min_tx_size`.
+2. The fields carry the active consensus bounds of `template_id`: `block_size_limit` (the `size_limit` of the template), `max_tx_size`, `max_coinbase_size` and `min_tx_size`. A Template Provider must cap the two transaction maxima at `block_size_limit`: send `max_tx_size = min(active max_tx_size, block_size_limit)` and `max_coinbase_size = min(active max_coinbase_size, block_size_limit)`. This applies where the block limit is below the transaction limit, such as chipnet when `size_limit` is 200,000 bytes while both consensus maxima are 1,000,000 bytes.
 3. A client must close the connection when any of these holds:
    - any limit in `0x09` is zero;
    - `max_tx_size > block_size_limit`;
@@ -790,8 +790,8 @@ channel_id: U32 | job_id: U32 | category: U256 | n: U16 | aux_proof_v2: B[n] | m
 
 1. Every Bitcoin Cash Stratum V2 implementation must take its bounds from the active consensus parameters, monetary precision (`base_unit`) and network relay fee policy (`min_relay_fee_per_kb`), rather than from constants of one era. They apply at the height and MTP of the target block:
    - `size_limit`: the active ABLA block size limit of the template or parent block (at least 32,000,000 bytes on Bitcoin Cash mainnet today, at least 3,200,000 bytes per one-minute block after Faster Blocks activates, and changing with ABLA state).
-   - `max_tx_size`: the active consensus maximum transaction size (1,000,000 bytes today).
-   - `max_coinbase_size`: the active consensus maximum coinbase transaction size (equal to `max_tx_size` today). If a future upgrade sets the coinbase limit to `size_limit` or another bound, implementations must track that value.
+   - `max_tx_size`: the active consensus maximum transaction size (1,000,000 bytes today), capped at `size_limit` in `TemplateLimits` as the effective maximum transaction size of a template.
+   - `max_coinbase_size`: the active consensus maximum coinbase transaction size (equal to `max_tx_size` today), capped at `size_limit` in `TemplateLimits`. If a future upgrade sets the coinbase limit to `size_limit` or another bound, implementations must track that value.
    - `min_tx_size`: the consensus minimum transaction size (65 bytes since Upgrade 9).
    - `base_unit`: the smallest consensus accounting unit (10^-8 BCH, 1 satoshi, today). If a future upgrade adds fractional satoshis, `base_unit` follows it; `U64` value fields can count units down to 10^-11 BCH.
    - `min_relay_fee_per_kb`: the active network minimum relay fee rate in `base_unit` per 1,000 bytes (1,000 sat/kB, which is 1 sat/byte, today). It can go below 1 sat/byte without a consensus change.
