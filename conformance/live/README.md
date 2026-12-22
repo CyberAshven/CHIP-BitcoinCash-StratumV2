@@ -30,7 +30,7 @@ P2Pool must be built from its `alpha` branch at 817ee5e3 or later: older builds 
 
 ## Chipnet
 
-The block size limit of chipnet is 200,000 bytes, below the 1,000,000-byte consensus limit of a transaction, so this is where the cap on both maxima shows. On regtest both maxima are 1,000,000 bytes and only the enforcement is tested.
+The block size limit of chipnet has a floor of 200,000 bytes and can grow above it from block to block (ABLA). It is far below the 1,000,000-byte consensus limit of a transaction, so this is where the cap on both maxima shows. On regtest both maxima are 1,000,000 bytes and only the enforcement is tested.
 
 ```sh
 KTH_BIN=/path/to/kth P2POOL_BIN=/path/to/p2poolv2 WORK=/path/to/scratch \

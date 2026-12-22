@@ -32,7 +32,7 @@ class Closed(Exception):
 
 
 class Moved(Exception):
-    """A new template arrived in the middle of a case, so the case must be repeated."""
+    """A new template or new limits arrived, so the case or the run must be repeated."""
 
 
 def frame(extension, message_type, payload):
@@ -44,7 +44,7 @@ def string(value):
 
 
 class Client:
-    def __init__(self, host, port):
+    def __init__(self, host, port, wait):
         self.socket = socket.create_connection((host, port), 10)
         self.socket.settimeout(30)
         self.limits = None
@@ -58,11 +58,13 @@ class Client:
         if reply[:2] != (EXTENSIONS, REQUEST_EXTENSIONS_SUCCESS):
             raise SystemExit(f"0x4C54 not granted: {reply}")
         self.send(CORE, COINBASE_OUTPUT_CONSTRAINTS, struct.pack("<IH", 100, 2))
+        self.socket.settimeout(wait)
         try:
             while self.limits is None:
                 self.step()
         except TimeoutError:
-            raise SystemExit("no template in 30 seconds: is the node synced?") from None
+            raise SystemExit(f"no template in {wait} seconds: is the node synced?") from None
+        self.socket.settimeout(30)
 
     def __enter__(self):
         return self
@@ -123,7 +125,7 @@ def run_case(address, expected_limits, name, expect_open, send):
     for _ in range(5):
         with Client(*address) as client:
             if client.limits[1:] != expected_limits:
-                raise SystemExit(f"the limits changed during the run: {client.limits[1:]}")
+                raise Moved
             try:
                 send(client)
             except ConnectionError:
@@ -139,13 +141,7 @@ def run_case(address, expected_limits, name, expect_open, send):
     return False
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8442)
-    arguments = parser.parse_args()
-    address = (arguments.host, arguments.port)
-
+def check(address):
     with Client(*address) as client:
         template_id, *limits = client.limits
     block, max_tx, max_coinbase, min_tx = limits
@@ -179,7 +175,24 @@ def main():
         (f"{pieces + 1} pieces", False, flood(pieces + 1)),
     ]
     results = [run_case(address, tuple(limits), *case) for case in cases]
-    return 0 if bounded and all(results) else 1
+    return bounded and all(results)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8442)
+    parser.add_argument("--wait", type=int, default=30, help="seconds to wait for a template (default 30)")
+    arguments = parser.parse_args()
+    address = (arguments.host, arguments.port, arguments.wait)
+
+    for _ in range(5):
+        try:
+            return 0 if check(address) else 1
+        except Moved:
+            print("the limits changed with a new block: starting over")
+    print("FAIL the limits changed in every attempt")
+    return 1
 
 
 if __name__ == "__main__":

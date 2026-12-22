@@ -143,19 +143,20 @@ echo "== $mode, logs in $run"
 sha256sum "$KTH_BIN" "$P2POOL_BIN"
 docker run -d --name "$NODE" "${as_me[@]}" --cpus 2 -v "$run/kth:/data" -v "$mount" -v "$run/conf:/conf:ro" \
     -v "$KTH_BIN:/kth:ro" "$KTH_IMAGE" /kth -c /conf/kth.cfg --init_run --network "$mode" >/dev/null
-for _ in $(seq 60); do
+# A node with a chain scans its block files first, which takes minutes on a slow disk.
+for _ in $(seq 300); do
     grep -q "Template Provider listening" "$run/kth/debug.log" 2>/dev/null && break
     [ -n "$(docker ps -q --filter "name=^$NODE$")" ] || { docker logs --tail 20 "$NODE"; die "kth stopped"; }
     sleep 1
 done
-grep -q "Template Provider listening" "$run/kth/debug.log" || die "kth opened no Template Provider in 60 seconds"
+grep -q "Template Provider listening" "$run/kth/debug.log" || die "kth opened no Template Provider in 300 seconds"
 
 if [ "$mode" = regtest ]; then
     python_client regtest_seed.py --url "http://127.0.0.1:$rpc_port" --user livecheck --password livecheck
 fi
 
 echo "== probe"
-python_client template_limits_probe.py || fail "the probe did not pass"
+python_client template_limits_probe.py --wait 300 || fail "the probe did not pass"
 
 echo "== P2Pool, $DURATION seconds"
 docker run -d --name "$POOL" "${as_me[@]}" --cpus 2 --network "container:$NODE" -v "$P2POOL_BIN:/pool:ro" \
@@ -181,9 +182,11 @@ echo "P2Pool: $taken templates taken, $refused refused for their TemplateLimits"
 if [ "$mode" = regtest ]; then
     submitted=$(count '\[sv2\] Submitted block ' "$run/kth/debug.log")
     accepted=$(count '\[sv2\] Submitted block [0-9a-f]+: accepted$' "$run/kth/debug.log")
-    echo "kth: $accepted of $submitted blocks from SubmitSolution accepted"
-    [ "$submitted" -gt 0 ] || fail "no block was submitted"
-    [ "$accepted" -eq "$submitted" ] || fail "kth did not accept every block"
+    # On a busy machine the miner can find two blocks for one height. The node keeps the first.
+    second=$(count '\[sv2\] Submitted block [0-9a-f]+: insufficient work to reorganize$' "$run/kth/debug.log")
+    echo "kth: $accepted of $submitted blocks from SubmitSolution accepted, $second came second at their height"
+    [ "$accepted" -gt 0 ] || fail "no block was accepted"
+    [ $((accepted + second)) -eq "$submitted" ] || fail "kth refused a block for another reason"
 fi
 [ "$failed" -eq 0 ] && echo "== passed"
 exit "$failed"
